@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>산업안전기사 실기 암기장</title>
+<meta name="claude:search" content="산업안전기사 실기 시험을 위한 모바일 암기 앱. 문제마다 빈칸 터치, 정답 고르기와 단어 조립, 초성 힌트 쓰기, 직접 쓰기의 4단계로 올라가며 외우고, 간격 반복으로 복습 일정을 잡아 준다. 노란 안전 표지 색과 검은 사선 띠를 쓴 플래시카드형 학습 도구로, 오답노트와 쓰기 시험 모드, 과목별 진도 막대가 있다.">
+<meta name="theme-color" content="#ffc20e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111214);--card:light-dark(#ffffff,#1b1c1f);--soft:light-dark(#f3f3f1,#202226);
+--ink:light-dark(#141414,#f1f1f1);--mut:light-dark(#5d6168,#a3a7ad);--line:light-dark(#e2e2df,#2e3034);
+--y:#ffc20e;--yk:#141414;--ok:#00a05a;--okb:light-dark(#e3f6ec,#12301f);--bad:#e0322b;--badb:light-dark(#fde8e7,#3a1716);
+--sel:light-dark(#0a5cff,#6b97ff);--selb:light-dark(#e8efff,#1b2747)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+#app{max-width:680px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.band{background:var(--y);color:var(--yk);padding:calc(18px + env(safe-area-inset-top)) 20px 22px}
+.stripe{height:14px;background:repeating-linear-gradient(-45deg,#141414 0 12px,#ffc20e 12px 24px)}
+h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:700;letter-spacing:-.02em}
+.big{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.big b{font-size:clamp(52px,16vw,80px);line-height:.9;font-weight:700;letter-spacing:-.04em}
+.big span{font-size:15px;padding-bottom:6px;font-weight:600}
+.meter{height:12px;background:rgba(0,0,0,.14);border-radius:6px;overflow:hidden;margin:14px 0 6px;display:flex}
+.meter i{display:block;height:100%}
+.meter .m1{background:#141414}.meter .m2{background:rgba(0,0,0,.38)}
+.legend{font-size:13px;display:flex;gap:14px;flex-wrap:wrap;font-weight:600}
+.go{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;background:#141414;color:#ffc20e;border:0;border-radius:14px;padding:16px 20px;min-height:64px;text-align:left}
+.go strong{font-size:20px}.go small{display:block;color:#f3e2a8;font-size:13px}
+.go:disabled{opacity:.55}
+.sec{padding:18px 16px 6px}
+.sec h2{font-size:18px;margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px}
+.tile{background:var(--soft);border:0;border-radius:14px;padding:14px;text-align:left;min-height:76px}
+.tile b{display:block;font-size:16px}.tile small{color:var(--mut);font-size:13px}
+.subj{display:block;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;text-align:left}
+.subj .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.subj .row small{color:var(--mut);font-weight:400;font-size:13px}
+.bar{height:8px;border-radius:4px;background:var(--soft);display:flex;overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%}.bar .m1{background:var(--ok)}.bar .m2{background:var(--y)}
+.foot{color:var(--mut);font-size:13px;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+/* study */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);font-size:20px;flex:none}
+.prog{flex:1;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--y)}
+.cnt{font-size:14px;color:var(--mut);flex:none;font-variant-numeric:tabular-nums}
+.body{flex:1;padding:18px 16px 140px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mut);font-weight:600}
+.chip.st{background:#141414;color:#ffc20e}
+.q{font-size:19px;font-weight:700;line-height:1.45;margin:0 0 6px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 14px}
+.items{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.items li{background:var(--soft);border-radius:12px;padding:11px 13px;line-height:1.6;display:flex;gap:10px}
+.items li .n{flex:none;font-weight:700;color:var(--mut);min-width:1.2em}
+.slot{display:inline-block;min-width:3.2em;padding:0 8px;margin:1px 2px;border-bottom:3px solid var(--mut);text-align:center;font-weight:700;border-radius:4px 4px 0 0}
+.slot.cur{border-color:var(--sel);background:var(--selb)}
+.slot.ok{border-color:var(--ok);color:var(--ok)}
+.slot.bad{border-color:var(--bad);color:var(--bad)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{border:2px solid var(--line);background:var(--card);border-radius:14px;min-height:56px;padding:10px;font-size:16px;font-weight:600;word-break:keep-all}
+.opt:active{transform:scale(.98)}
+.opt.ok{border-color:var(--ok);background:var(--okb)}
+.opt.bad{border-color:var(--bad);background:var(--badb)}
+.pickl{display:grid;gap:8px}
+.pick{display:flex;gap:10px;align-items:flex-start;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px;min-height:52px;font-size:15.5px;line-height:1.5;word-break:keep-all}
+.pick .bx{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700}
+.pick.on{border-color:var(--sel);background:var(--selb)}
+.pick.on .bx{background:var(--sel);border-color:var(--sel);color:#fff}
+.pick.ok{border-color:var(--ok);background:var(--okb)}
+.pick.bad{border-color:var(--bad);background:var(--badb)}
+.pick.miss{border-style:dashed;border-color:var(--ok)}
+.built{min-height:62px;border:2px dashed var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-content:flex-start}
+.built:empty::before{content:"아래 조각을 순서대로 누르세요";color:var(--mut);font-size:14px;align-self:center}
+.tiles2{display:flex;flex-wrap:wrap;gap:8px}
+.tk{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:46px;min-width:46px;padding:6px 12px;font-size:16px;font-weight:600}
+.tk.used{visibility:hidden}
+.built .tk{border-color:var(--sel);background:var(--selb)}
+.fields{display:grid;gap:10px}
+.fld{display:flex;gap:8px;align-items:center}
+.fld .n{flex:none;width:26px;text-align:center;font-weight:700;color:var(--mut)}
+.fld input{flex:1;font-size:16px;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.fld input:focus{border-color:var(--sel);outline:none}
+.fld.ok input{border-color:var(--ok);background:var(--okb)}
+.fld.bad input{border-color:var(--bad);background:var(--badb)}
+.lab{font-size:13px;color:var(--mut);margin:0 0 4px 34px}
+.hints{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.hints span{background:var(--soft);border-radius:8px;padding:4px 10px;font-size:15px;letter-spacing:.06em}
+.fb{border-radius:14px;padding:14px;margin-top:16px}
+.fb.ok{background:var(--okb)}.fb.bad{background:var(--badb)}
+.fb h3{margin:0 0 8px;font-size:18px}
+.fb.ok h3{color:var(--ok)}.fb.bad h3{color:var(--bad)}
+.ans{margin:0;padding-left:1.4em}
+.ans li{margin:3px 0}
+.ans li.hit::marker{color:var(--ok)}
+.ans b{background:light-dark(#fff1c2,#4a3a05);padding:0 3px;border-radius:3px}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0;white-space:pre-line}
+.chk{font-size:13px;margin:8px 0 0;color:light-dark(#8a5a00,#ffcf5c)}
+.act{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.act div{max-width:680px;margin:0 auto;display:flex;gap:8px}
+.btn{flex:1;min-height:54px;border-radius:14px;border:0;font-size:17px;font-weight:700;background:#141414;color:#ffc20e}
+.btn.sub{background:var(--soft);color:var(--ink);flex:0 1 auto;padding:0 16px;font-size:15px}
+.btn:disabled{opacity:.4}
+/* list & settings */
+.pad{padding:16px}
+.search{width:100%;font-size:16px;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.fchips button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:var(--soft);font-size:14px;min-height:40px}
+.fchips button.on{background:#141414;color:#ffc20e}
+.card{border-bottom:1px solid var(--line);padding:14px 0}
+.card .q{font-size:16px;margin-bottom:4px}
+.card .meta{font-size:12.5px;color:var(--mut)}
+.card button.rv{border:0;background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14px;min-height:40px}
+.card ol{margin:8px 0 0;padding-left:1.4em}
+.set label{display:block;font-weight:600;margin:18px 0 8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px;font-size:15px}
+.seg button.on{border-color:#141414;background:#141414;color:#ffc20e}
+textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--card);font-family:ui-monospace,Consolas,monospace}
+.small{font-size:13px;color:var(--mut)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row2 button{border:0;border-radius:12px;padding:10px 14px;min-height:44px;background:var(--soft);font-size:15px}
+.row2 button.danger{background:var(--badb);color:var(--bad)}
+.done{padding:40px 20px;text-align:center}
+.done b{display:block;font-size:64px;line-height:1}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#141414;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="band"><h1>산업안전기사 실기 암기장</h1><p>문항을 불러오는 중…</p></div></div>
+<script src="data/01_law.js"></script>
+<script src="data/02_accident.js"></script>
+<script src="data/03_system.js"></script>
+<script src="data/04_machine.js"></script>
+<script src="data/05_electric.js"></script>
+<script src="data/06_chemical.js"></script>
+<script src="data/07_construction.js"></script>
+<script src="data/08_ppe.js"></script>
+<script>
+{
+/* ========== 기본 유틸 ========== */
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const INT = [0, 1, 3, 7, 14, 30, 60, 120];          // 상자(b)별 복습 간격(일)
+const STAGE = ['', '빈칸 터치', '고르기', '초성 힌트 쓰기', '직접 쓰기'];
+const LS = 'sx_state_v1', LSC = 'sx_custom_v1';
+
+/* ========== 문항 파서 ==========
+   ## 과목 / Q 질문 @n / Q> 순서형 / - 항목 [핵심어|동의어] / * 해설 / ? 확인 필요 */
+function parseItem(raw) {
+  const parts = [], keys = []; const re = /\[([^\]]+)\]/g; let last = 0, m;
+  while ((m = re.exec(raw))) {
+    if (m.index > last) parts.push({ t: raw.slice(last, m.index) });
+    const alts = m[1].split('|').map(x => x.trim()).filter(Boolean);
+    parts.push({ k: keys.length, t: alts[0] }); keys.push(alts); last = re.lastIndex;
+  }
+  if (last < raw.length) parts.push({ t: raw.slice(last) });
+  if (!keys.length) { parts.length = 0; parts.push({ k: 0, t: raw.trim() }); keys.push([raw.trim()]); }
+  return { text: parts.map(p => p.t).join(''), parts, keys };
+}
+function parse(txt, defSubj) {
+  let subj = defSubj || '기타', cur = null; const out = [];
+  for (let line of String(txt).split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    if (line.startsWith('## ')) { subj = line.slice(3).trim(); continue; }
+    const m = line.match(/^Q(>?)\s+(.*)$/);
+    if (m) {
+      let q = m[2], need = 0; const n = q.match(/\s@(\d+)$/);
+      if (n) { need = +n[1]; q = q.slice(0, n.index).trim(); }
+      cur = { s: subj, q, ord: m[1] === '>', need, items: [], note: '', chk: '' }; out.push(cur); continue;
+    }
+    if (!cur) continue;
+    if (line.startsWith('- ')) cur.items.push(parseItem(line.slice(2)));
+    else if (line.startsWith('* ')) cur.note += (cur.note ? '\n' : '') + line.slice(2);
+    else if (line.startsWith('? ')) cur.chk = line.slice(2);
+  }
+  return out.filter(c => c.items.length);
+}
+
+/* ========== 상태 저장 ========== */
+function load() {
+  let s = null; try { s = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
+  s = s || {}; s.c = s.c || {}; s.day = s.day || { d: 0, n: 0, done: 0, ok: 0 };
+  s.str = s.str || { last: 0, n: 0 }; s.set = Object.assign({ np: 20, max: 4 }, s.set || {});
+  return s;
+}
+let S = load();
+function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+function rollDay() { const t = today(); if (S.day.d !== t) S.day = { d: t, n: 0, done: 0, ok: 0 }; }
+
+/* ========== 문항 구성 ========== */
+let CARDS = [], BY = {}, SUBJ = [];
+function build() {
+  let custom = ''; try { custom = localStorage.getItem(LSC) || ''; } catch (e) {}
+  const all = [];
+  (window.SX || []).forEach(t => all.push(...parse(t)));
+  if (custom.trim()) all.push(...parse(custom, '내 문제'));
+  const seen = {};
+  all.forEach(c => { let id = hash(c.s + '|' + c.q); while (seen[id]) id += 'x'; seen[id] = 1; c.id = id;
+    if (!c.need || c.need > c.items.length) c.need = c.items.length; });
+  CARDS = all; BY = {}; all.forEach(c => BY[c.id] = c);
+  SUBJ = [...new Set(all.map(c => c.s))];
+  // 보기(오답) 후보 풀: 과목별 핵심어
+  POOL = {}; ITEMPOOL = {};
+  all.forEach(c => { (POOL[c.s] = POOL[c.s] || []); (ITEMPOOL[c.s] = ITEMPOOL[c.s] || []);
+    c.items.forEach(it => { ITEMPOOL[c.s].push({ id: c.id, t: it.text }); it.keys.forEach(k => POOL[c.s].push({ id: c.id, t: k[0] })); }); });
+}
+let POOL = {}, ITEMPOOL = {};
+
+/* ========== 채점 ========== */
+const nrm = s => String(s).toLowerCase().replace(/(\d),(?=\d{3})/g, '$1').replace(/[\s,·ㆍ()'"“”‘’\[\]{}<>]/g, '');
+const nums = s => (String(s).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+function lev(a, b) {
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let p = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[n];
+}
+const sim = (a, b) => { const m = Math.max(a.length, b.length); return m ? 1 - lev(a, b) / m : 1; };
+function altHit(inp, alt) {
+  if (/\d/.test(alt)) {             // 숫자형 핵심어: 숫자가 모두 들어 있으면 정답
+    const kn = nums(alt), pool = nums(inp);
+    for (const x of kn) { const i = pool.findIndex(y => Math.abs(y - x) < 1e-9); if (i < 0) return false; pool.splice(i, 1); }
+    return true;
+  }
+  const a = nrm(alt), b = nrm(inp); if (!a) return true; if (!b) return false;
+  if (b.includes(a)) return true;
+  if (a.length >= 2 && sim(a, b) >= 0.75) return true;
+  if (a.length >= 3) for (let L = a.length - 2; L <= a.length + 1; L++) for (let i = 0; i + L <= b.length; i++) if (sim(b.substr(i, L), a) >= (a.length >= 6 ? 0.72 : 0.8)) return true;
+  return false;
+}
+const itemHit = (inp, it) => it.keys.every(alts => alts.some(a => altHit(inp, a)));
+function gradeTyping(c, vals) {
+  const res = vals.map(() => -1);
+  if (c.ord) vals.forEach((v, i) => { if (c.items[i] && v.trim() && itemHit(v, c.items[i])) res[i] = i; });
+  else { const used = new Set(); vals.forEach((v, i) => { if (!v.trim()) return; const j = c.items.findIndex((it, k) => !used.has(k) && itemHit(v, it)); if (j >= 0) { used.add(j); res[i] = j; } }); }
+  const hits = res.filter(x => x >= 0).length;
+  return { res, ok: hits >= (c.ord ? c.items.length : c.need) };
+}
+
+/* ========== 초성 힌트 ========== */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const chosung = s => [...s].map(ch => { const k = ch.charCodeAt(0) - 0xAC00; if (k >= 0 && k < 11172) return CHO[Math.floor(k / 588)]; if (/[0-9]/.test(ch)) return '○'; if (/[a-zA-Z]/.test(ch)) return '_'; return ch; }).join('');
+const hintOf = it => it.parts.map(p => p.k === undefined ? esc(p.t) : '<b>' + esc(chosung(p.t)) + '</b>').join('');
+
+/* ========== 카드 진도 ========== */
+const rec = id => S.c[id];
+const stageOf = id => Math.min((S.c[id] && S.c[id].st) || 1, S.set.max);
+function stat(list) {
+  const t = today(); let m = 0, l = 0, n = 0, due = 0;
+  list.forEach(c => { const r = S.c[c.id]; if (!r) n++; else if (r.b >= 4) m++; else l++; if (r && r.d <= t) due++; });
+  return { m, l, n, due, tot: list.length };
+}
+function commit(id, ok) {
+  rollDay(); const t = today(); let r = S.c[id], fresh = false;
+  if (!r) { r = S.c[id] = { st: 1, b: 0, d: t, w: 0, lw: 0, n: 0 }; fresh = true; S.day.n++; }
+  const top = S.set.max; let again = false;
+  r.n++; S.day.done++; if (ok) S.day.ok++;
+  if (ok) {
+    const st = Math.min(r.st, top);
+    if (st < top) { r.st = st + 1; if (r.st < top) again = true; else { r.b = Math.max(r.b, 1); r.d = t + INT[r.b]; } }
+    else { r.b = Math.min(r.b + 1, INT.length - 1); r.d = t + INT[r.b]; }
+  } else { r.w++; r.lw = t; r.b = 0; r.st = Math.max(1, Math.min(r.st, top) - 1); r.d = t; again = true; }
+  if (S.str.last !== t) { S.str.n = S.str.last === t - 1 ? S.str.n + 1 : 1; S.str.last = t; }
+  save(); return again;
+}
+
+/* ========== 학습 큐 ========== */
+function interleaveNew(list) {
+  const g = {}; list.forEach(c => (g[c.s] = g[c.s] || []).push(c));
+  const keys = Object.keys(g), out = []; let i = 0;
+  while (out.length < list.length) { const k = keys[i++ % keys.length]; if (g[k].length) out.push(g[k].shift()); }
+  return out;
+}
+function queueToday() {
+  rollDay(); const t = today();
+  const due = CARDS.filter(c => S.c[c.id] && S.c[c.id].d <= t).sort((a, b) => S.c[a.id].d - S.c[b.id].d);
+  const quota = Math.max(0, S.set.np - S.day.n);
+  const nw = interleaveNew(CARDS.filter(c => !S.c[c.id])).slice(0, quota);
+  const q = []; let i = 0, j = 0;               // 복습 2장마다 새 카드 1장
+  while (i < due.length || j < nw.length) { if (i < due.length) q.push(due[i++].id); if (i < due.length) q.push(due[i++].id); if (j < nw.length) q.push(nw[j++].id); }
+  return q;
+}
+function queueSubject(s) {
+  const t = today(), list = CARDS.filter(c => c.s === s);
+  const due = list.filter(c => S.c[c.id] && S.c[c.id].d <= t).map(c => c.id);
+  const nw = list.filter(c => !S.c[c.id]).slice(0, 15).map(c => c.id);
+  const q = [...due, ...nw];
+  return q.length ? q : shuffle(list.filter(c => S.c[c.id])).slice(0, 15).map(c => c.id);
+}
+const wrongList = () => CARDS.filter(c => { const r = S.c[c.id]; return r && r.w > 0 && r.b < 3; }).sort((a, b) => S.c[b.id].lw - S.c[a.id].lw);
+
+/* ========== 세션 ========== */
+let SES = null;   // {mode, q:[ids], total, done, ok, cur:{...}}
+function startSession(mode, ids, title) {
+  if (!ids.length) { toast('지금 학습할 카드가 없어요'); return; }
+  SES = { mode, title, q: ids.slice(), total: ids.length, done: 0, ok: 0, tries: 0, cur: null };
+  nextCard(); go('study');
+}
+function nextCard() {
+  if (!SES.q.length) { SES.cur = null; return; }
+  const id = SES.q.shift(), c = BY[id];
+  if (!c) return nextCard();
+  let st = SES.mode === 'exam' ? 4 : stageOf(id);
+  if (st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
+  SES.cur = { id, c, st, phase: 'ask', data: prep(c, st) };
+}
+
+/* ---- 단계별 준비 ---- */
+function numVariants(k) {
+  const m = k.match(/\d+(?:\.\d+)?/); if (!m) return [];
+  const n = parseFloat(m[0]), dec = (m[0].split('.')[1] || '').length;
+  const st = n >= 100 ? 50 : n >= 10 ? 5 : n >= 2 ? 1 : 0.5;
+  const c = [n * 2, n / 2, n + st, n - st, n * 1.5, n + st * 2, n * 10, n / 10];
+  const f = x => dec ? +x.toFixed(dec) : (Number.isInteger(n) ? Math.round(x) : +x.toFixed(2));
+  return shuffle([...new Set(c.map(f))].filter(x => x > 0 && x !== n).map(x => k.replace(m[0], String(x))));
+}
+function distractors(c, k, n) {
+  const out = [], seenN = new Set([nrm(k)]);
+  const add = x => { const z = nrm(x); if (!seenN.has(z) && z) { seenN.add(z); out.push(x); } };
+  if (/\d/.test(k)) numVariants(k).forEach(add);
+  if (out.length < n) {
+    const isNum = /\d/.test(k);
+    let pool = (POOL[c.s] || []).filter(p => p.id !== c.id && /\d/.test(p.t) === isNum);
+    if (pool.length < 6) pool = Object.values(POOL).flat().filter(p => p.id !== c.id && /\d/.test(p.t) === isNum);
+    pool = shuffle(pool).sort((a, b) => Math.abs(a.t.length - k.length) - Math.abs(b.t.length - k.length)).slice(0, 14);
+    shuffle(pool).forEach(p => add(p.t));
+  }
+  return out.slice(0, n);
+}
+function tokensOf(t) {
+  let w = t.split(/\s+/).filter(Boolean);
+  if (w.length >= 3) return w;
+  const out = [];
+  w.forEach(x => { if (x.length <= 2) { out.push(x); return; } let i = 0; while (i < x.length) { const L = x.length - i === 3 ? 3 : 2; out.push(x.substr(i, L)); i += L; } });
+  return out;
+}
+function prep(c, st) {
+  if (st === 1) {
+    let idx = c.items.map((_, i) => i);
+    if (!c.ord && idx.length > 4) idx = shuffle(idx).slice(0, 4).sort((a, b) => a - b);
+    const blanks = []; idx.forEach(i => c.items[i].keys.forEach((k, j) => blanks.push({ i, j, ans: k[0] })));
+    const use = blanks.length > 5 ? shuffle(blanks).slice(0, 5) : blanks;
+    use.sort((a, b) => a.i - b.i || a.j - b.j);
+    use.forEach(b => b.opts = shuffle([b.ans, ...distractors(c, b.ans, 3)]));
+    return { idx, blanks: use, pos: 0, miss: 0, fill: {} };
+  }
+  if (st === 2) {
+    if (c.items.length > 1) {
+      const nD = c.ord ? 2 : Math.min(5, Math.max(2, Math.ceil(c.items.length * 0.6)));
+      const mine = new Set(c.items.map(i => nrm(i.text)));
+      let pool = shuffle((ITEMPOOL[c.s] || []).filter(p => p.id !== c.id && !mine.has(nrm(p.t))));
+      const dis = []; const seen = new Set(); for (const p of pool) { const z = nrm(p.t); if (!seen.has(z)) { seen.add(z); dis.push(p.t); } if (dis.length >= nD) break; }
+      const opts = shuffle([...c.items.map((it, i) => ({ t: it.text, i })), ...dis.map(t => ({ t, i: -1 }))]);
+      return { kind: 'pick', opts, sel: [] };
+    }
+    const tgt = tokensOf(c.items[0].text);
+    const extra = []; const pool = shuffle((POOL[c.s] || []).filter(p => p.id !== c.id));
+    for (const p of pool) { const tk = tokensOf(p.t); const x = tk[Math.random() * tk.length | 0]; if (x && !tgt.includes(x) && !extra.includes(x)) extra.push(x); if (extra.length >= 2) break; }
+    const tiles = shuffle([...tgt, ...extra].map((t, i) => ({ t, i })));
+    return { kind: 'build', tgt, tiles, built: [] };
+  }
+  const n = c.ord ? c.items.length : c.need;
+  return { n, vals: Array(n).fill('') };
+}
+
+/* ========== 화면 ========== */
+function go(v) { if (location.hash.slice(1) !== v) location.hash = v === 'home' ? '' : v; else render(); }
+addEventListener('hashchange', render);
+function view() { const h = location.hash.slice(1); if (h === 'study' && !SES) return 'home'; return h || 'home'; }
+function render() {
+  const v = view();
+  if (v === 'study') return renderStudy();
+  if (v === 'list') return renderList();
+  if (v === 'settings') return renderSettings();
+  return renderHome();
+}
+let toastT = 0;
+function toast(msg) { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2200); }
+
+function renderHome() {
+  rollDay();
+  const s = stat(CARDS), pct = s.tot ? Math.round(s.m / s.tot * 100) : 0;
+  const due = CARDS.filter(c => S.c[c.id] && S.c[c.id].d <= today()).length;
+  const nw = Math.min(Math.max(0, S.set.np - S.day.n), s.n);
+  const wl = wrongList().length;
+  app.innerHTML = `
+  <header class="band">
+    <h1>산업안전기사<br>실기 암기장</h1>
+    <div class="big"><b>${pct}%</b><span>암기 완료 · ${s.m} / ${s.tot}문항</span></div>
+    <div class="meter"><i class="m1" style="width:${s.tot ? s.m / s.tot * 100 : 0}%"></i><i class="m2" style="width:${s.tot ? s.l / s.tot * 100 : 0}%"></i></div>
+    <div class="legend"><span>■ 완료 ${s.m}</span><span>▧ 학습 중 ${s.l}</span><span>□ 새 문항 ${s.n}</span><span>연속 ${S.str.last >= today() - 1 ? S.str.n : 0}일</span></div>
+    <button class="go" id="goToday" ${due + nw ? '' : 'disabled'}>
+      <span><strong>${due + nw ? '오늘 학습 시작' : '오늘 학습 완료'}</strong><small>복습 ${due} · 새 문항 ${nw}${S.day.done ? ' · 오늘 ' + S.day.done + '회 풀이' : ''}</small></span><span style="font-size:26px">▶</span>
+    </button>
+  </header>
+  <div class="stripe"></div>
+  <div class="tiles">
+    <button class="tile" id="goWrong"><b>오답노트</b><small>${wl}문항 다시 풀기</small></button>
+    <button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>
+    <button class="tile" id="goList"><b>전체 암기장</b><small>검색 · 답 가리고 보기</small></button>
+    <button class="tile" id="goSet"><b>설정</b><small>하루 ${S.set.np}문항 · ${S.set.max === 4 ? '4단계' : '터치 전용'}</small></button>
+  </div>
+  <section class="sec"><h2>과목별 진도</h2>
+    ${SUBJ.map((sj, i) => { const t = stat(CARDS.filter(c => c.s === sj)); return `<button class="subj" data-s="${i}">
+      <div class="row"><span>${esc(sj)}</span><small>${t.m}/${t.tot} 완료${t.due ? ' · 복습 ' + t.due : ''}</small></div>
+      <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
+  </section>
+  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.</p>`;
+  app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), '오늘 학습');
+  app.querySelector('#goWrong').onclick = () => startSession('wrong', wrongList().map(c => c.id), '오답노트');
+  app.querySelector('#goExam').onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
+  app.querySelector('#goList').onclick = () => go('list');
+  app.querySelector('#goSet').onclick = () => go('settings');
+  app.querySelectorAll('.subj').forEach(b => b.onclick = () => { const sj = SUBJ[+b.dataset.s]; startSession('subj', queueSubject(sj), sj); });
+  scrollTo(0, 0);
+}
+
+/* ---- 학습 화면 ---- */
+function itemHTML(it, fillFn) { return it.parts.map(p => p.k === undefined ? esc(p.t) : fillFn(p)).join(''); }
+function answerHTML(c, hits) {
+  return `<ol class="ans">${c.items.map((it, i) => `<li class="${hits && hits.has(i) ? 'hit' : ''}">${itemHTML(it, p => '<b>' + esc(p.t) + '</b>')}${hits && hits.has(i) ? ' ✓' : ''}</li>`).join('')}</ol>`;
+}
+function renderStudy() {
+  if (!SES) return go('home');
+  if (!SES.cur) return renderDone();
+  const { c, st, data, phase } = SES.cur;
+  const pct = SES.total ? Math.min(100, SES.done / SES.total * 100) : 0;
+  let body = '', acts = '';
+  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span><span class="chip st">${SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
+  if (st === 1) {
+    const bmap = {}; data.blanks.forEach((b, n) => bmap[b.i + ':' + b.j] = n);
+    const lis = data.idx.map(i => `<li>${c.items.length > 1 ? `<span class="n">${i + 1}</span>` : ''}<span>${itemHTML(c.items[i], p => {
+      const n = bmap[i + ':' + p.k]; if (n === undefined) return esc(p.t);
+      const f = data.fill[n]; const cls = f ? (f.ok ? 'ok' : 'bad') : (n === data.pos && phase === 'ask' ? 'cur' : '');
+      return `<span class="slot ${cls}">${f ? esc(data.blanks[n].ans) : '?'}</span>`; })}</span></li>`).join('');
+    body = `${head}<p class="hint">${c.items.length > data.idx.length ? `${c.items.length}개 중 ${data.idx.length}개 항목 · ` : ''}빈칸에 들어갈 말을 고르세요</p><ul class="items">${lis}</ul>`;
+    if (phase === 'ask') { const b = data.blanks[data.pos]; body += `<div class="opts">${b.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`; }
+  } else if (st === 2 && data.kind === 'pick') {
+    const need = c.ord ? c.items.length : c.need;
+    body = `${head}<p class="hint">${c.ord ? `정답 ${c.items.length}개를 <b>순서대로</b> 누르세요` : need < c.items.length ? `정답을 ${need}개 이상 고르세요 (오답이 섞여 있어요)` : `정답 ${need}개를 모두 고르세요`}</p>
+    <div class="pickl">${data.opts.map((o, k) => { const on = data.sel.indexOf(k); let cls = on >= 0 ? 'on' : '';
+      if (phase === 'fb') cls = on >= 0 ? (o.i >= 0 && (!c.ord || o.i === on) ? 'ok' : 'bad') : (o.i >= 0 ? 'miss' : '');
+      return `<button class="pick ${cls}" data-k="${k}" ${phase === 'fb' ? 'disabled' : ''}><span class="bx">${on >= 0 ? (c.ord ? on + 1 : '✓') : ''}</span><span>${esc(o.t)}</span></button>`; }).join('')}</div>`;
+    if (phase === 'ask') acts = `<button class="btn" id="chk" ${data.sel.length >= (c.ord ? c.items.length : 1) ? '' : 'disabled'}>확인</button>`;
+  } else if (st === 2) {
+    body = `${head}<p class="hint">조각을 순서대로 눌러 답을 완성하세요</p>
+    <div class="built">${data.built.map((k, n) => `<button class="tk" data-b="${n}" ${phase === 'fb' ? 'disabled' : ''}>${esc(data.tiles[k].t)}</button>`).join('')}</div>
+    <div class="tiles2">${data.tiles.map((t, k) => `<button class="tk ${data.built.includes(k) ? 'used' : ''}" data-t="${k}" ${phase === 'fb' ? 'disabled' : ''}>${esc(t.t)}</button>`).join('')}</div>`;
+    if (phase === 'ask') acts = `<button class="btn sub" id="clr">지우기</button><button class="btn" id="chk" ${data.built.length ? '' : 'disabled'}>확인</button>`;
+  } else {
+    const showHint = st === 3;
+    const hints = showHint ? (c.ord ? '' : `<div class="hints">${c.items.map(it => `<span>${hintOf(it)}</span>`).join('')}</div>`) : '';
+    body = `${head}<p class="hint">${c.ord ? `${c.items.length}개를 순서대로` : c.need < c.items.length ? `${c.items.length}개 중 ${c.need}개` : c.need > 1 ? `${c.need}개를` : '정답을'} 직접 입력하세요${showHint ? ' · 초성 힌트' : ''}</p>${hints}
+    <div class="fields">${Array.from({ length: data.n }, (_, i) => { const r = data.res; const cls = r ? (r[i] >= 0 ? 'ok' : 'bad') : '';
+      return `${showHint && c.ord ? `<p class="lab">${hintOf(c.items[i])}</p>` : ''}<div class="fld ${cls}"><span class="n">${data.n > 1 ? i + 1 : ''}</span><input data-i="${i}" value="${esc(data.vals[i])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i < data.n - 1 ? 'next' : 'done'}" ${phase === 'fb' ? 'readonly' : ''}></div>`; }).join('')}</div>`;
+    if (phase === 'ask') acts = `<button class="btn sub" id="pass">모르겠음</button><button class="btn" id="chk">채점</button>`;
+  }
+  if (phase === 'fb') {
+    const r = SES.cur.result;
+    body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${answerHTML(c, r.hits)}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
+    acts = `${!r.ok && st >= 3 ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next">다음 ▶</button>`;
+  }
+  app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="학습 끝내기">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${SES.done}/${SES.total}</span></div>
+  <main class="body">${body}</main>${acts ? `<div class="act"><div>${acts}</div></div>` : ''}`;
+  bindStudy();
+}
+function bindStudy() {
+  const { c, st, data } = SES.cur; const $ = s => app.querySelector(s);
+  $('#quit').onclick = () => { SES = null; go('home'); };
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const bl = data.blanks[data.pos], pick = bl.opts[+b.dataset.k], ok = nrm(pick) === nrm(bl.ans);
+    data.fill[data.pos] = { ok }; if (!ok) data.miss++;
+    data.pos++;
+    if (data.pos >= data.blanks.length) finish(data.miss === 0, null); else renderStudy();
+  });
+  app.querySelectorAll('.pick').forEach(b => b.onclick = () => { const k = +b.dataset.k, i = data.sel.indexOf(k); if (i >= 0) data.sel.splice(i, 1); else data.sel.push(k); renderStudy(); });
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { data.built.push(+b.dataset.t); renderStudy(); });
+  app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { data.built.splice(+b.dataset.b, 1); renderStudy(); });
+  const clr = $('#clr'); if (clr) clr.onclick = () => { data.built = []; renderStudy(); };
+  const ins = [...app.querySelectorAll('.fld input')];
+  ins.forEach((inp, i) => {
+    inp.oninput = () => data.vals[i] = inp.value;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (i < ins.length - 1) ins[i + 1].focus(); else check(); } };
+  });
+  if (ins.length && SES.cur.phase === 'ask') { const f = ins.find(x => !x.value) || ins[0]; setTimeout(() => f.focus({ preventScroll: false }), 30); }
+  const chk = $('#chk'); if (chk) chk.onclick = check;
+  const pass = $('#pass'); if (pass) pass.onclick = () => { data.res = data.vals.map(() => -1); finish(false, new Set()); };
+  const nx = $('#next'); if (nx) nx.onclick = advance;
+  const fx = $('#fix'); if (fx) fx.onclick = () => { SES.cur.result.ok = true; SES.cur.result.fixed = true; advance(); };
+  function check() {
+    if (st === 2 && data.kind === 'pick') {
+      const sel = data.sel.map(k => data.opts[k]);
+      const ok = c.ord ? sel.length === c.items.length && sel.every((o, n) => o.i === n) : sel.every(o => o.i >= 0) && sel.length >= c.need;
+      return finish(ok, new Set(sel.filter(o => o.i >= 0).map(o => o.i)));
+    }
+    if (st === 2) { const got = nrm(data.built.map(k => data.tiles[k].t).join('')), want = nrm(data.tgt.join('')); return finish(got === want, null); }
+    const g = gradeTyping(c, data.vals); data.res = g.res; finish(g.ok, new Set(g.res.filter(x => x >= 0)));
+  }
+}
+function finish(ok, hits) { SES.cur.phase = 'fb'; SES.cur.result = { ok, hits }; renderStudy(); const fb = app.querySelector('.fb'); if (fb) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function advance() {
+  const { id, result } = SES.cur; const ok = result.ok;
+  SES.tries++; if (ok) SES.ok++;
+  let again = false;
+  if (SES.mode === 'exam') { if (!ok) { const r = S.c[id] || (S.c[id] = { st: 1, b: 0, d: today(), w: 0, lw: 0, n: 0 }); r.w++; r.lw = today(); save(); } }
+  else again = commit(id, ok);
+  if (again) SES.q.splice(Math.min(SES.q.length, ok ? 4 : 2), 0, id);
+  else SES.done++;
+  nextCard(); renderStudy(); scrollTo(0, 0);
+}
+function renderDone() {
+  const rate = SES.tries ? Math.round(SES.ok / SES.tries * 100) : 0;
+  app.innerHTML = `<header class="band"><h1>${esc(SES.title)} 끝!</h1></header><div class="stripe"></div>
+  <div class="done"><b>${rate}%</b><p>${SES.tries}번 풀어서 ${SES.ok}번 맞혔어요 · 문항 ${SES.done}개 마무리</p>
+  ${SES.mode === 'exam' ? '<p class="small">틀린 문항은 오답노트에 들어갔어요.</p>' : ''}</div>
+  <div class="act"><div><button class="btn" id="home">홈으로</button></div></div>`;
+  app.querySelector('#home').onclick = () => { SES = null; go('home'); };
+}
+
+/* ---- 전체 암기장 ---- */
+let LF = { q: '', s: -1, hide: true, open: {} };
+function renderList() {
+  const kw = nrm(LF.q);
+  const list = CARDS.filter(c => (LF.s < 0 || c.s === SUBJ[LF.s]) && (!kw || nrm(c.q + c.items.map(i => i.text).join('')).includes(kw)));
+  const shown = list.slice(0, 150);
+  app.innerHTML = `<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><strong style="flex:1">전체 암기장 · ${list.length}문항</strong>
+    <button class="btn sub" id="hide" style="min-height:44px">${LF.hide ? '답 보이기' : '답 가리기'}</button></div>
+  <div class="pad"><input class="search" id="q" type="search" placeholder="문제나 답 검색 (예: 안전난간, 연천인율)" value="${esc(LF.q)}">
+  <div class="fchips"><button data-f="-1" class="${LF.s < 0 ? 'on' : ''}">전체</button>${SUBJ.map((s, i) => `<button data-f="${i}" class="${LF.s === i ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>
+  <div id="cards">${shown.map(c => { const r = S.c[c.id]; const open = !LF.hide || LF.open[c.id];
+    return `<div class="card"><p class="q">${esc(c.q)}</p><div class="meta">${esc(c.s)} · ${!r ? '새 문항' : r.b >= 4 ? '암기 완료' : stageOf(c.id) + '단계'}${r && r.w ? ' · 오답 ' + r.w + '회' : ''}</div>
+    ${open ? answerHTML(c) + (c.note ? `<p class="note">${esc(c.note)}</p>` : '') : `<button class="rv" data-id="${c.id}">답 보기</button>`}</div>`; }).join('')}
+  ${list.length > shown.length ? `<p class="small">검색어나 과목으로 좁히면 나머지 ${list.length - shown.length}문항도 볼 수 있어요.</p>` : ''}</div></div>`;
+  app.querySelector('#back').onclick = () => go('home');
+  app.querySelector('#hide').onclick = () => { LF.hide = !LF.hide; LF.open = {}; renderList(); };
+  const q = app.querySelector('#q'); q.oninput = () => { LF.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderList(); const n = app.querySelector('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { LF.s = +b.dataset.f; renderList(); });
+  app.querySelectorAll('.rv').forEach(b => b.onclick = () => { LF.open[b.dataset.id] = 1; renderList(); });
+}
+
+/* ---- 설정 ---- */
+let resetArm = false;
+function renderSettings() {
+  let custom = ''; try { custom = localStorage.getItem(LSC) || ''; } catch (e) {}
+  app.innerHTML = `<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><strong style="flex:1">설정</strong></div>
+  <div class="pad set">
+    <label>하루 새 문항 수</label>
+    <div class="seg">${[10, 20, 30, 50].map(n => `<button data-np="${n}" class="${S.set.np === n ? 'on' : ''}">${n}문항</button>`).join('')}</div>
+    <p class="small">전체 ${CARDS.length}문항 · 하루 ${S.set.np}문항이면 약 ${Math.ceil(CARDS.length / S.set.np)}일에 한 바퀴</p>
+    <label>학습 방식</label>
+    <div class="seg"><button data-mx="4" class="${S.set.max === 4 ? 'on' : ''}">4단계 (쓰기까지)</button><button data-mx="2" class="${S.set.max === 2 ? 'on' : ''}">터치 전용 (1~2단계)</button></div>
+    <p class="small">터치 전용은 이동 중 한 손으로 볼 때 좋아요. 시험 직전에는 4단계로 돌려 쓰기 연습을 하세요.</p>
+    <label>진도 백업 · 복원</label>
+    <textarea id="bk" placeholder="복원하려면 백업 내용을 여기에 붙여넣으세요"></textarea>
+    <div class="row2"><button id="cp">백업 내용 복사</button><button id="rs">붙여넣은 내용으로 복원</button></div>
+    <p class="small">진도는 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 캐시를 지우기 전에 백업해 두세요.</p>
+    <label>내 문제 추가</label>
+    <textarea id="cu" placeholder="## 내 과목
+Q 질문을 쓰세요 @2
+- 첫째 답 [핵심어]
+- 둘째 답 [핵심어|동의어]
+* 해설 (선택)">${esc(custom)}</textarea>
+    <div class="row2"><button id="cs">내 문제 저장</button></div>
+    <p class="small">Q 다음에 질문, '- ' 다음에 답을 씁니다. [대괄호] 안의 말이 빈칸과 채점 기준이 되고, @숫자는 써야 할 개수예요. 순서가 중요한 문제는 Q 대신 Q&gt;로 시작하세요.</p>
+    <label>초기화</label>
+    <div class="row2"><button class="danger" id="rz">${resetArm ? '한 번 더 누르면 모든 진도가 지워집니다' : '학습 진도 초기화'}</button></div>
+  </div><p class="foot">산업안전기사 실기 암기장 · 문항 ${CARDS.length}개</p>`;
+  const $ = s => app.querySelector(s);
+  $('#back').onclick = () => { resetArm = false; go('home'); };
+  app.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { S.set.np = +b.dataset.np; save(); renderSettings(); });
+  app.querySelectorAll('[data-mx]').forEach(b => b.onclick = () => { S.set.max = +b.dataset.mx; save(); renderSettings(); });
+  $('#cp').onclick = async () => { const txt = JSON.stringify(S); $('#bk').value = txt; try { await navigator.clipboard.writeText(txt); toast('백업 내용을 복사했어요'); } catch (e) { $('#bk').select(); toast('아래 내용을 길게 눌러 복사하세요'); } };
+  $('#rs').onclick = () => { try { const o = JSON.parse($('#bk').value); if (!o || !o.c) throw 0; localStorage.setItem(LS, JSON.stringify(o)); S = load(); toast('복원했어요'); renderSettings(); } catch (e) { toast('백업 형식이 올바르지 않아요'); } };
+  $('#cs').onclick = () => { const v = $('#cu').value; const n = parse(v, '내 문제').length; try { localStorage.setItem(LSC, v); } catch (e) {} build(); toast(n ? `내 문제 ${n}개를 저장했어요` : '저장했어요 (인식된 문제 없음)'); renderSettings(); };
+  $('#rz').onclick = () => { if (!resetArm) { resetArm = true; renderSettings(); return; } resetArm = false; S = { c: {}, day: { d: 0, n: 0, done: 0, ok: 0 }, str: { last: 0, n: 0 }, set: S.set }; save(); toast('진도를 초기화했어요'); renderSettings(); };
+}
+
+/* ========== 시작 ========== */
+build();
+if (location.hash === '#study') history.replaceState(null, '', location.pathname + location.search);
+render();
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+</script>
+</body>
+</html>
