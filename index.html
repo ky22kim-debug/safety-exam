@@ -42,7 +42,8 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .sec h2{font-size:18px;margin:0 0 10px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px}
 .tile{background:var(--soft);border:0;border-radius:14px;padding:14px;text-align:left;min-height:76px}
-.tile b{display:block;font-size:16px}.tile small{color:var(--mut);font-size:13px}
+.tile b{display:block;font-size:16px}.tile:last-child:nth-child(odd){grid-column:span 2}
+.chip.hot{background:var(--y);color:#141414}.tile small{color:var(--mut);font-size:13px}
 .subj{display:block;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;text-align:left}
 .subj .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .subj .row small{color:var(--mut);font-weight:400;font-size:13px}
@@ -148,6 +149,7 @@ textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line)
 <script src="data/06_chemical.js"></script>
 <script src="data/07_construction.js"></script>
 <script src="data/08_ppe.js"></script>
+<script src="data/09_frequent.js"></script>
 <script>
 {
 /* ========== 기본 유틸 ========== */
@@ -188,6 +190,7 @@ function parse(txt, defSubj) {
     if (line.startsWith('- ')) cur.items.push(parseItem(line.slice(2)));
     else if (line.startsWith('* ')) cur.note += (cur.note ? '\n' : '') + line.slice(2);
     else if (line.startsWith('? ')) cur.chk = line.slice(2);
+    else if (line.startsWith('! ')) cur.hot = true;
   }
   return out.filter(c => c.items.length);
 }
@@ -303,6 +306,13 @@ function queueSubject(s) {
   const q = [...due, ...nw];
   return q.length ? q : shuffle(list.filter(c => S.c[c.id])).slice(0, 15).map(c => c.id);
 }
+function queueHot() {
+  const t = today(), list = CARDS.filter(c => c.hot);
+  const due = list.filter(c => S.c[c.id] && S.c[c.id].d <= t).map(c => c.id);
+  const nw = interleaveNew(list.filter(c => !S.c[c.id])).slice(0, 20).map(c => c.id);
+  const q = [...due, ...nw];
+  return q.length ? q : shuffle(list.filter(c => S.c[c.id])).slice(0, 15).map(c => c.id);
+}
 const wrongList = () => CARDS.filter(c => { const r = S.c[c.id]; return r && r.w > 0 && r.b < 3; }).sort((a, b) => S.c[b.id].lw - S.c[a.id].lw);
 
 /* ========== 세션 ========== */
@@ -398,7 +408,7 @@ function renderHome() {
   const s = stat(CARDS), pct = s.tot ? Math.round(s.m / s.tot * 100) : 0;
   const due = CARDS.filter(c => S.c[c.id] && S.c[c.id].d <= today()).length;
   const nw = Math.min(Math.max(0, S.set.np - S.day.n), s.n);
-  const wl = wrongList().length;
+  const wl = wrongList().length, hot = stat(CARDS.filter(c => c.hot));
   app.innerHTML = `
   <header class="band">
     <h1>산업안전기사<br>실기 암기장</h1>
@@ -411,6 +421,7 @@ function renderHome() {
   </header>
   <div class="stripe"></div>
   <div class="tiles">
+    <button class="tile" id="goHot"><b>★ 빈출 집중</b><small>${hot.m}/${hot.tot} 완료${hot.due ? ' · 복습 ' + hot.due : ''}</small></button>
     <button class="tile" id="goWrong"><b>오답노트</b><small>${wl}문항 다시 풀기</small></button>
     <button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>
     <button class="tile" id="goList"><b>전체 암기장</b><small>검색 · 답 가리고 보기</small></button>
@@ -423,6 +434,7 @@ function renderHome() {
   </section>
   <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.</p>`;
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), '오늘 학습');
+  app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
   app.querySelector('#goWrong').onclick = () => startSession('wrong', wrongList().map(c => c.id), '오답노트');
   app.querySelector('#goExam').onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
   app.querySelector('#goList').onclick = () => go('list');
@@ -442,7 +454,7 @@ function renderStudy() {
   const { c, st, data, phase } = SES.cur;
   const pct = SES.total ? Math.min(100, SES.done / SES.total * 100) : 0;
   let body = '', acts = '';
-  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span><span class="chip st">${SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
+  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.hot ? '<span class="chip hot">★빈출</span>' : ''}<span class="chip st">${SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
   if (st === 1) {
     const bmap = {}; data.blanks.forEach((b, n) => bmap[b.i + ':' + b.j] = n);
     const lis = data.idx.map(i => `<li>${c.items.length > 1 ? `<span class="n">${i + 1}</span>` : ''}<span>${itemHTML(c.items[i], p => {
@@ -537,14 +549,14 @@ function renderDone() {
 let LF = { q: '', s: -1, hide: true, open: {} };
 function renderList() {
   const kw = nrm(LF.q);
-  const list = CARDS.filter(c => (LF.s < 0 || c.s === SUBJ[LF.s]) && (!kw || nrm(c.q + c.items.map(i => i.text).join('')).includes(kw)));
+  const list = CARDS.filter(c => (LF.s === -1 || (LF.s === -2 ? c.hot : c.s === SUBJ[LF.s])) && (!kw || nrm(c.q + c.items.map(i => i.text).join('')).includes(kw)));
   const shown = list.slice(0, 150);
   app.innerHTML = `<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><strong style="flex:1">전체 암기장 · ${list.length}문항</strong>
     <button class="btn sub" id="hide" style="min-height:44px">${LF.hide ? '답 보이기' : '답 가리기'}</button></div>
   <div class="pad"><input class="search" id="q" type="search" placeholder="문제나 답 검색 (예: 안전난간, 연천인율)" value="${esc(LF.q)}">
-  <div class="fchips"><button data-f="-1" class="${LF.s < 0 ? 'on' : ''}">전체</button>${SUBJ.map((s, i) => `<button data-f="${i}" class="${LF.s === i ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>
+  <div class="fchips"><button data-f="-1" class="${LF.s === -1 ? 'on' : ''}">전체</button><button data-f="-2" class="${LF.s === -2 ? 'on' : ''}">★빈출</button>${SUBJ.map((s, i) => `<button data-f="${i}" class="${LF.s === i ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>
   <div id="cards">${shown.map(c => { const r = S.c[c.id]; const open = !LF.hide || LF.open[c.id];
-    return `<div class="card"><p class="q">${esc(c.q)}</p><div class="meta">${esc(c.s)} · ${!r ? '새 문항' : r.b >= 4 ? '암기 완료' : stageOf(c.id) + '단계'}${r && r.w ? ' · 오답 ' + r.w + '회' : ''}</div>
+    return `<div class="card"><p class="q">${esc(c.q)}</p><div class="meta">${c.hot ? '★빈출 · ' : ''}${esc(c.s)} · ${!r ? '새 문항' : r.b >= 4 ? '암기 완료' : stageOf(c.id) + '단계'}${r && r.w ? ' · 오답 ' + r.w + '회' : ''}</div>
     ${open ? answerHTML(c) + (c.note ? `<p class="note">${esc(c.note)}</p>` : '') : `<button class="rv" data-id="${c.id}">답 보기</button>`}</div>`; }).join('')}
   ${list.length > shown.length ? `<p class="small">검색어나 과목으로 좁히면 나머지 ${list.length - shown.length}문항도 볼 수 있어요.</p>` : ''}</div></div>`;
   app.querySelector('#back').onclick = () => go('home');
