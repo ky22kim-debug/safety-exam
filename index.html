@@ -126,6 +126,9 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .card ol{margin:8px 0 0;padding-left:1.4em}
 .set label{display:block;font-weight:600;margin:18px 0 8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
+.mode{display:inline-flex;background:rgba(0,0,0,.12);border-radius:999px;padding:3px;margin-bottom:12px}
+.mode button{border:0;background:none;border-radius:999px;padding:7px 16px;min-height:36px;font-size:14px;font-weight:700;color:inherit}
+.mode button.on{background:#141414;color:#ffc20e}
 .seg button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px;font-size:15px}
 .seg button.on{border-color:#141414;background:#141414;color:#ffc20e}
 textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--card);font-family:ui-monospace,Consolas,monospace}
@@ -161,6 +164,8 @@ const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 
 const INT = [0, 1, 3, 7, 14, 30, 60, 120];          // 상자(b)별 복습 간격(일)
 const STAGE = ['', '빈칸 터치', '고르기', '초성 힌트 쓰기', '직접 쓰기'];
 const LS = 'sx_state_v1', LSC = 'sx_custom_v1';
+const WK = '작업형·위험요인';                         // 작업형(영상) 전용 과목 — 필답형 모드에서는 숨김
+const inMode = c => c.s === '내 문제' || (c.s === WK) === (S.set.md === 'jak');
 
 /* ========== 문항 파서 ==========
    ## 과목 / Q 질문 @n / Q> 순서형 / - 항목 [핵심어|동의어] / * 해설 / ? 확인 필요 */
@@ -192,6 +197,9 @@ function parse(txt, defSubj) {
     else if (line.startsWith('? ')) cur.chk = line.slice(2);
     else if (line.startsWith('! ')) cur.hot = true;
   }
+  out.forEach(c => { if (!c.ord) return;
+    const labs = c.items.map(it => { const p = it.parts[0]; if (p.k !== undefined) return ''; const i = p.t.search(/[:：]/); return i > 0 ? p.t.slice(0, i).trim() : ''; });
+    if (labs.every(Boolean)) { c.ord = false; c.lab = labs; c.need = c.items.length; } });   // '이름 : [답]' 짝짓기형 → 순서 무관
   return out.filter(c => c.items.length);
 }
 
@@ -199,7 +207,7 @@ function parse(txt, defSubj) {
 function load() {
   let s = null; try { s = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
   s = s || {}; s.c = s.c || {}; s.day = s.day || { d: 0, n: 0, done: 0, ok: 0 };
-  s.str = s.str || { last: 0, n: 0 }; s.set = Object.assign({ np: 20, max: 4 }, s.set || {});
+  s.str = s.str || { last: 0, n: 0 }; s.set = Object.assign({ np: 20, max: 4, md: 'pil' }, s.set || {});
   return s;
 }
 let S = load();
@@ -216,11 +224,11 @@ function build() {
   const seen = {};
   all.forEach(c => { let id = hash(c.s + '|' + c.q); while (seen[id]) id += 'x'; seen[id] = 1; c.id = id;
     if (!c.need || c.need > c.items.length) c.need = c.items.length; });
-  CARDS = all; BY = {}; all.forEach(c => BY[c.id] = c);
-  SUBJ = [...new Set(all.map(c => c.s))];
+  BY = {}; all.forEach(c => BY[c.id] = c); CARDS = all.filter(inMode);
+  SUBJ = [...new Set(CARDS.map(c => c.s))];
   // 보기(오답) 후보 풀: 과목별 핵심어
   POOL = {}; ITEMPOOL = {};
-  all.forEach(c => { (POOL[c.s] = POOL[c.s] || []); (ITEMPOOL[c.s] = ITEMPOOL[c.s] || []);
+  CARDS.forEach(c => { (POOL[c.s] = POOL[c.s] || []); (ITEMPOOL[c.s] = ITEMPOOL[c.s] || []);
     c.items.forEach(it => { ITEMPOOL[c.s].push({ id: c.id, t: it.text }); it.keys.forEach(k => POOL[c.s].push({ id: c.id, t: k[0] })); }); });
 }
 let POOL = {}, ITEMPOOL = {};
@@ -250,10 +258,16 @@ function altHit(inp, alt) {
 const itemHit = (inp, it) => it.keys.every(alts => alts.some(a => altHit(inp, a)));
 function gradeTyping(c, vals) {
   const res = vals.map(() => -1);
-  if (c.ord) vals.forEach((v, i) => { if (c.items[i] && v.trim() && itemHit(v, c.items[i])) res[i] = i; });
-  else { const used = new Set(); vals.forEach((v, i) => { if (!v.trim()) return; const j = c.items.findIndex((it, k) => !used.has(k) && itemHit(v, it)); if (j >= 0) { used.add(j); res[i] = j; } }); }
+  if (c.ord || c.lab) vals.forEach((v, i) => { if (c.items[i] && v.trim() && itemHit(v, c.items[i])) res[i] = i; });
+  else {   // 입력 순서와 무관하게 입력↔항목 최대 매칭
+    const adj = vals.map(v => v.trim() ? c.items.map((it, k) => itemHit(v, it) ? k : -1).filter(k => k >= 0) : []);
+    const own = c.items.map(() => -1);
+    const aug = (i, seen) => { for (const k of adj[i]) { if (seen[k]) continue; seen[k] = 1; if (own[k] < 0 || aug(own[k], seen)) { own[k] = i; return true; } } return false; };
+    vals.forEach((_, i) => aug(i, {}));
+    own.forEach((i, k) => { if (i >= 0) res[i] = k; });
+  }
   const hits = res.filter(x => x >= 0).length;
-  return { res, ok: hits >= (c.ord ? c.items.length : c.need) };
+  return { res, ok: hits >= (c.ord || c.lab ? c.items.length : c.need) };
 }
 
 /* ========== 초성 힌트 ========== */
@@ -385,7 +399,7 @@ function prep(c, st) {
     const tiles = shuffle([...tgt, ...extra].map((t, i) => ({ t, i })));
     return { kind: 'build', tgt, tiles, built: [] };
   }
-  const n = c.ord ? c.items.length : c.need;
+  const n = c.ord || c.lab ? c.items.length : c.need;
   return { n, vals: Array(n).fill('') };
 }
 
@@ -411,7 +425,8 @@ function renderHome() {
   const wl = wrongList().length, hot = stat(CARDS.filter(c => c.hot));
   app.innerHTML = `
   <header class="band">
-    <h1>산업안전기사<br>실기 암기장</h1>
+    <div class="mode"><button data-md="pil" class="${S.set.md !== 'jak' ? 'on' : ''}">필답형</button><button data-md="jak" class="${S.set.md === 'jak' ? 'on' : ''}">작업형</button></div>
+    <h1>산업안전기사<br>실기 ${S.set.md === 'jak' ? '작업형' : '필답형'} 암기장</h1>
     <div class="big"><b>${pct}%</b><span>암기 완료 · ${s.m} / ${s.tot}문항</span></div>
     <div class="meter"><i class="m1" style="width:${s.tot ? s.m / s.tot * 100 : 0}%"></i><i class="m2" style="width:${s.tot ? s.l / s.tot * 100 : 0}%"></i></div>
     <div class="legend"><span>■ 완료 ${s.m}</span><span>▧ 학습 중 ${s.l}</span><span>□ 새 문항 ${s.n}</span><span>연속 ${S.str.last >= today() - 1 ? S.str.n : 0}일</span></div>
@@ -433,6 +448,7 @@ function renderHome() {
       <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
   </section>
   <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.</p>`;
+  app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : '필답형 모드'); });
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), '오늘 학습');
   app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
   app.querySelector('#goWrong').onclick = () => startSession('wrong', wrongList().map(c => c.id), '오답노트');
@@ -465,7 +481,7 @@ function renderStudy() {
     if (phase === 'ask') { const b = data.blanks[data.pos]; body += `<div class="opts">${b.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`; }
   } else if (st === 2 && data.kind === 'pick') {
     const need = c.ord ? c.items.length : c.need;
-    body = `${head}<p class="hint">${c.ord ? `정답 ${c.items.length}개를 <b>순서대로</b> 누르세요` : need < c.items.length ? `정답을 ${need}개 이상 고르세요 (오답이 섞여 있어요)` : `정답 ${need}개를 모두 고르세요`}</p>
+    body = `${head}<p class="hint">${c.ord ? `정답 ${c.items.length}개를 <b>순서대로</b> 누르세요` : c.lab ? `알맞은 짝 ${c.items.length}개를 고르세요 (순서 무관)` : need < c.items.length ? `정답을 ${need}개 이상 고르세요 (오답이 섞여 있어요)` : `정답 ${need}개를 모두 고르세요`}</p>
     <div class="pickl">${data.opts.map((o, k) => { const on = data.sel.indexOf(k); let cls = on >= 0 ? 'on' : '';
       if (phase === 'fb') cls = on >= 0 ? (o.i >= 0 && (!c.ord || o.i === on) ? 'ok' : 'bad') : (o.i >= 0 ? 'miss' : '');
       return `<button class="pick ${cls}" data-k="${k}" ${phase === 'fb' ? 'disabled' : ''}><span class="bx">${on >= 0 ? (c.ord ? on + 1 : '✓') : ''}</span><span>${esc(o.t)}</span></button>`; }).join('')}</div>`;
@@ -477,10 +493,10 @@ function renderStudy() {
     if (phase === 'ask') acts = `<button class="btn sub" id="clr">지우기</button><button class="btn" id="chk" ${data.built.length ? '' : 'disabled'}>확인</button>`;
   } else {
     const showHint = st === 3;
-    const hints = showHint ? (c.ord ? '' : `<div class="hints">${c.items.map(it => `<span>${hintOf(it)}</span>`).join('')}</div>`) : '';
-    body = `${head}<p class="hint">${c.ord ? `${c.items.length}개를 순서대로` : c.need < c.items.length ? `${c.items.length}개 중 ${c.need}개` : c.need > 1 ? `${c.need}개를` : '정답을'} 직접 입력하세요${showHint ? ' · 초성 힌트' : ''}</p>${hints}
+    const hints = showHint ? (c.ord || c.lab ? '' : `<div class="hints">${c.items.map(it => `<span>${hintOf(it)}</span>`).join('')}</div>`) : '';
+    body = `${head}<p class="hint">${c.ord ? `${c.items.length}개를 순서대로` : c.lab ? '각 항목에 맞는 답을' : c.need < c.items.length ? `${c.items.length}개 중 ${c.need}개` : c.need > 1 ? `${c.need}개를` : '정답을'} 직접 입력하세요${showHint ? ' · 초성 힌트' : ''}</p>${hints}
     <div class="fields">${Array.from({ length: data.n }, (_, i) => { const r = data.res; const cls = r ? (r[i] >= 0 ? 'ok' : 'bad') : '';
-      return `${showHint && c.ord ? `<p class="lab">${hintOf(c.items[i])}</p>` : ''}<div class="fld ${cls}"><span class="n">${data.n > 1 ? i + 1 : ''}</span><input data-i="${i}" value="${esc(data.vals[i])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i < data.n - 1 ? 'next' : 'done'}" ${phase === 'fb' ? 'readonly' : ''}></div>`; }).join('')}</div>`;
+      return `${showHint && (c.ord || c.lab) ? `<p class="lab">${hintOf(c.items[i])}</p>` : c.lab ? `<p class="lab">${esc(c.lab[i])}</p>` : ''}<div class="fld ${cls}"><span class="n">${data.n > 1 ? i + 1 : ''}</span><input data-i="${i}" value="${esc(data.vals[i])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i < data.n - 1 ? 'next' : 'done'}" ${phase === 'fb' ? 'readonly' : ''}></div>`; }).join('')}</div>`;
     if (phase === 'ask') acts = `<button class="btn sub" id="pass">모르겠음</button><button class="btn" id="chk">채점</button>`;
   }
   if (phase === 'fb') {
@@ -589,7 +605,7 @@ Q 질문을 쓰세요 @2
 - 둘째 답 [핵심어|동의어]
 * 해설 (선택)">${esc(custom)}</textarea>
     <div class="row2"><button id="cs">내 문제 저장</button></div>
-    <p class="small">Q 다음에 질문, '- ' 다음에 답을 씁니다. [대괄호] 안의 말이 빈칸과 채점 기준이 되고, @숫자는 써야 할 개수예요. 순서가 중요한 문제는 Q 대신 Q&gt;로 시작하세요.</p>
+    <p class="small">Q 다음에 질문, '- ' 다음에 답을 씁니다. [대괄호] 안의 말이 빈칸과 채점 기준이 되고, @숫자는 써야 할 개수예요. 순서가 중요한 문제는 Q 대신 Q&gt;로 시작하세요. Q&gt; 문제의 답이 모두 '이름 : [답]' 꼴이면 순서와 상관없이 이름별로 채점해요.</p>
     <label>초기화</label>
     <div class="row2"><button class="danger" id="rz">${resetArm ? '한 번 더 누르면 모든 진도가 지워집니다' : '학습 진도 초기화'}</button></div>
   </div><p class="foot">산업안전기사 실기 암기장 · 문항 ${CARDS.length}개</p>`;

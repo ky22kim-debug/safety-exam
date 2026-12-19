@@ -1,6 +1,6 @@
 // 산업안전기사 실기 암기장 — 오프라인 캐시
 // 문항을 고치면 CACHE_NAME 버전을 올리면 된다.
-const CACHE_NAME = 'safety-exam-v3';
+const CACHE_NAME = 'safety-exam-v4';
 const APP_SHELL = [
   './', './index.html', './manifest.json',
   './data/01_law.js', './data/02_accident.js', './data/03_system.js', './data/04_machine.js',
