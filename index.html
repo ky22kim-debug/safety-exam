@@ -131,6 +131,8 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .mode{display:inline-flex;background:rgba(0,0,0,.12);border-radius:999px;padding:3px;margin-bottom:12px}
 .mode button{border:0;background:none;border-radius:999px;padding:7px 16px;min-height:36px;font-size:14px;font-weight:700;color:inherit}
 .mode button.on{background:#141414;color:#ffc20e}
+.hrow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.gear{border:0;background:rgba(0,0,0,.12);border-radius:999px;padding:7px 14px;min-height:42px;font-size:14px;font-weight:700;color:inherit}
 .seg button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px;font-size:15px}
 .seg button.on{border-color:#141414;background:#141414;color:#ffc20e}
 textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--card);font-family:ui-monospace,Consolas,monospace}
@@ -430,7 +432,7 @@ function renderHome() {
   const wl = wrongList().length, hot = stat(CARDS.filter(c => c.hot));
   app.innerHTML = `
   <header class="band">
-    <div class="mode"><button data-md="pil" class="${S.set.md !== 'jak' ? 'on' : ''}">필답형</button><button data-md="jak" class="${S.set.md === 'jak' ? 'on' : ''}">작업형</button></div>
+    <div class="hrow"><div class="mode"><button data-md="pil" class="${S.set.md !== 'jak' ? 'on' : ''}">필답형</button><button data-md="jak" class="${S.set.md === 'jak' ? 'on' : ''}">작업형</button></div><button class="gear" id="goSet2" aria-label="설정">⚙ 설정${CL && CL.user ? ' · ☁' : ''}</button></div>
     <h1>산업안전기사<br>실기 ${S.set.md === 'jak' ? '작업형' : '필답형'} 암기장</h1>
     <div class="big"><b>${pct}%</b><span>암기 완료 · ${s.m} / ${s.tot}문항</span></div>
     <div class="meter"><i class="m1" style="width:${s.tot ? s.m / s.tot * 100 : 0}%"></i><i class="m2" style="width:${s.tot ? s.l / s.tot * 100 : 0}%"></i></div>
@@ -460,6 +462,7 @@ function renderHome() {
   app.querySelector('#goExam').onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
   app.querySelector('#goList').onclick = () => go('list');
   app.querySelector('#goSet').onclick = () => go('settings');
+  app.querySelector('#goSet2').onclick = () => go('settings');
   app.querySelectorAll('.subj').forEach(b => b.onclick = () => { const sj = SUBJ[+b.dataset.s]; startSession('subj', queueSubject(sj), sj); });
   scrollTo(0, 0);
 }
