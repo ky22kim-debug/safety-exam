@@ -36,4 +36,20 @@ Q> 순서형 질문      ← 순서가 중요한 문제 (답이 모두 '이름 :
 ## 휴대폰 설치
 1. 이 폴더를 HTTPS 정적 호스팅(GitHub Pages, Netlify 등)에 올린다.
 2. 휴대폰 브라우저로 열고 '홈 화면에 추가'를 누른다(안드로이드 크롬 / 아이폰 사파리 공유 → 홈 화면에 추가).
-3. 진도는 그 기기 브라우저에만 저장된다. 설정 → '백업 내용 복사'로 수시로 백업한다.
+3. 진도는 기본적으로 그 기기 브라우저에 저장된다.
+
+## 기기 간 동기화 (휴대폰 ↔ PC)
+- 설정 → '기기 간 동기화'에서 Google 로그인. 계좌통합앱(etf_portfolio_pwa)과 같은 Firebase 프로젝트(`stock-7c52f`)를 쓰고, 문서는 `users/{uid}/apps/safety-exam`에 따로 저장된다.
+- 합치기 규칙: 문항별로 풀이 횟수가 많은 기록, 연속일·오늘 학습량은 더 진행된 쪽, 설정(하루 문항 수·학습 방식)과 내 문제는 나중에 바꾼 쪽. 필답형/작업형 모드는 기기별로 따로 둔다.
+- 진도 초기화·백업 복원은 다른 기기와 클라우드에도 그대로 전파된다(초기화 전 기록은 되살아나지 않음).
+- Firestore 규칙에 하위 문서 허용이 필요하다:
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{doc=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
