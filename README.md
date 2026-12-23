@@ -42,12 +42,15 @@ Q> 순서형 질문      ← 순서가 중요한 문제 (답이 모두 '이름 :
 - 설정 → '기기 간 동기화'에서 Google 로그인. 계좌통합앱(etf_portfolio_pwa)과 같은 Firebase 프로젝트(`stock-7c52f`)를 쓰고, 문서는 `users/{uid}/apps/safety-exam`에 따로 저장된다.
 - 합치기 규칙: 문항별로 풀이 횟수가 많은 기록, 연속일·오늘 학습량은 더 진행된 쪽, 설정(하루 문항 수·학습 방식)과 내 문제는 나중에 바꾼 쪽. 필답형/작업형 모드는 기기별로 따로 둔다.
 - 진도 초기화·백업 복원은 다른 기기와 클라우드에도 그대로 전파된다(초기화 전 기록은 되살아나지 않음).
-- Firestore 규칙에 하위 문서 허용이 필요하다:
+- Firestore 규칙(2026-12-24 게시본). 같은 프로젝트를 계좌통합앱(`users/{uid}`)·지출관리앱(`expense_users/{uid}`)도 쓰므로 규칙을 바꿀 때 세 경로를 모두 남긴다:
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/{doc=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /expense_users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
