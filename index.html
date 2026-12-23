@@ -562,6 +562,7 @@ function advance() {
   let again = false;
   if (SES.mode === 'exam') { if (!ok) { const r = S.c[id] || (S.c[id] = { st: 1, b: 0, d: today(), w: 0, lw: 0, n: 0 }); r.w++; r.lw = today(); save(); } }
   else again = commit(id, ok);
+  syncPush();
   if (again) SES.q.splice(Math.min(SES.q.length, ok ? 4 : 2), 0, id);
   else SES.done++;
   nextCard(); renderStudy(); scrollTo(0, 0);
@@ -596,6 +597,43 @@ function renderList() {
   app.querySelectorAll('.rv').forEach(b => b.onclick = () => { LF.open[b.dataset.id] = 1; renderList(); });
 }
 
+
+/* ========== 학습 알림(웹 푸시) ========== */
+const PUSH_URL = 'https://safety-exam-push.safety-exam-push.workers.dev', VAPID_PUB = 'BPEk_SYSKAyVGCvy-YlB14eQphTdGmIfqhovxkpe6_lhMHM6Par_4O2aJzAtTyxIfJRTyFiWvYJVyBJClb2EG4w';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+const b64uBytes = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, ch => ch.charCodeAt(0)); };
+async function pushSub(create) {
+  const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUB) });
+  return sub;
+}
+const pushPost = (path, body) => fetch(PUSH_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+async function pushOn(hour) {
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('perm');
+  const sub = await pushSub(true);
+  await pushPost('/subscribe', { sub: sub.toJSON(), hour });
+  S.set.push = { on: true, hour }; save(); syncPush(true);
+}
+async function pushOff() {
+  const sub = await pushSub(false);
+  if (sub) { try { await pushPost('/unsubscribe', { endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); }
+  S.set.push = { on: false, hour: (S.set.push && S.set.push.hour) || 20 }; save();
+}
+let syncT = 0;
+function syncPush(now) {
+  clearTimeout(syncT);
+  syncT = setTimeout(async () => {
+    try {   // 서비스워커가 알림 문구를 만들 때 쓸 진도 요약
+      const t = today(), dueBy = {};
+      for (let k = 0; k <= 7; k++) dueBy[t + k] = CARDS.filter(c => S.c[c.id] && S.c[c.id].d <= t + k).length;
+      const meta = { streak: S.str.last >= t - 1 ? S.str.n : 0, last: S.str.last, dueBy, np: S.set.np, left: CARDS.filter(c => !S.c[c.id]).length };
+      const c = await caches.open('sx-meta'); await c.put('./__meta', new Response(JSON.stringify(meta)));
+    } catch (e) {}
+    if (!pushOK() || !S.set.push || !S.set.push.on) return;
+    try { const sub = await pushSub(false); if (sub) await pushPost('/ping', { endpoint: sub.endpoint, last: S.str.last, streak: S.str.n }); } catch (e) {}
+  }, now ? 0 : 1500);
+}
+
 /* ---- 설정 ---- */
 let resetArm = false;
 function renderSettings() {
@@ -608,6 +646,10 @@ function renderSettings() {
     <label>학습 방식</label>
     <div class="seg"><button data-mx="4" class="${S.set.max === 4 ? 'on' : ''}">4단계 (쓰기까지)</button><button data-mx="2" class="${S.set.max === 2 ? 'on' : ''}">터치 전용 (1~2단계)</button></div>
     <p class="small">터치 전용은 이동 중 한 손으로 볼 때 좋아요. 시험 직전에는 4단계로 돌려 쓰기 연습을 하세요.</p>
+    <label>학습 알림</label>
+    ${pushOK() ? `<div class="seg">${[7, 12, 18, 20, 22].map(h => `<button data-ph="${h}" class="${S.set.push && S.set.push.on && S.set.push.hour === h ? 'on' : ''}">${h}시</button>`).join('')}</div>
+    <div class="row2">${S.set.push && S.set.push.on ? '<button id="pt">테스트 알림</button><button id="poff">알림 끄기</button>' : ''}</div>
+    <p class="small">${S.set.push && S.set.push.on ? `매일 ${S.set.push.hour}시에 알려드려요. 그날 이미 공부했으면 울리지 않고, 연속 학습 중인데 아직 안 했으면 밤 9시에 한 번 더 알려요.` : '시각을 누르면 매일 그 시각에 학습 알림이 와요.'}</p>` : '<p class="small">홈 화면에 설치한 앱(https)에서 알림을 켤 수 있어요.</p>'}
     <label>진도 백업 · 복원</label>
     <textarea id="bk" placeholder="복원하려면 백업 내용을 여기에 붙여넣으세요"></textarea>
     <div class="row2"><button id="cp">백업 내용 복사</button><button id="rs">붙여넣은 내용으로 복원</button></div>
@@ -626,6 +668,9 @@ Q 질문을 쓰세요 @2
   const $ = s => app.querySelector(s);
   $('#back').onclick = () => { resetArm = false; go('home'); };
   app.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { S.set.np = +b.dataset.np; save(); renderSettings(); });
+  app.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => { b.disabled = true; try { await pushOn(+b.dataset.ph); toast(`매일 ${b.dataset.ph}시에 알려드릴게요`); } catch (e) { toast(e.message === 'perm' ? '휴대폰 설정에서 이 앱의 알림을 허용해 주세요' : '알림 등록에 실패했어요. 잠시 후 다시 시도해 주세요'); } renderSettings(); });
+  const pt = app.querySelector('#pt'); if (pt) pt.onclick = async () => { try { const sub = await pushSub(false); const r = await pushPost('/test', { endpoint: sub.endpoint }); toast(r.ok ? '테스트 알림을 보냈어요' : '알림 등록 정보가 없어요. 시각을 다시 눌러 주세요'); } catch (e) { toast('테스트 알림 전송 실패'); } };
+  const poff = app.querySelector('#poff'); if (poff) poff.onclick = async () => { await pushOff(); toast('알림을 껐어요'); renderSettings(); };
   app.querySelectorAll('[data-mx]').forEach(b => b.onclick = () => { S.set.max = +b.dataset.mx; save(); renderSettings(); });
   $('#cp').onclick = async () => { const txt = JSON.stringify(S); $('#bk').value = txt; try { await navigator.clipboard.writeText(txt); toast('백업 내용을 복사했어요'); } catch (e) { $('#bk').select(); toast('아래 내용을 길게 눌러 복사하세요'); } };
   $('#rs').onclick = () => { try { const o = JSON.parse($('#bk').value); if (!o || !o.c) throw 0; localStorage.setItem(LS, JSON.stringify(o)); S = load(); toast('복원했어요'); renderSettings(); } catch (e) { toast('백업 형식이 올바르지 않아요'); } };
@@ -637,6 +682,7 @@ Q 질문을 쓰세요 @2
 build();
 if (location.hash === '#study') history.replaceState(null, '', location.pathname + location.search);
 render();
+syncPush();
 try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 }
 </script>
