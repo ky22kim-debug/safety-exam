@@ -60,6 +60,14 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chip{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mut);font-weight:600}
 .chip.st{background:#141414;color:#ffc20e}
+.mcl{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.mco{display:flex;gap:10px;align-items:flex-start;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.45;color:var(--ink);min-height:52px}
+.mco .bx{flex:none;font-weight:800;color:var(--mut)}
+.mco.ok{border-color:var(--ok);background:var(--okb)}.mco.ok .bx{color:var(--ok)}
+.mco.bad{border-color:var(--bad);background:var(--badb)}
+.mco.want{border-color:var(--ok);border-style:dashed;animation:pulse 1.2s ease-in-out infinite}
+.mco.dim{opacity:.45}
+@keyframes pulse{50%{background:var(--okb)}}
 .chip.weak{background:light-dark(#ffe0dc,#5a1f18);color:light-dark(#b3261e,#ffb4a9)}
 .tbar{height:4px;border-radius:2px;background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.12));overflow:hidden;margin-top:12px}
 .tbar i{display:block;height:100%;width:100%;background:var(--y);transform-origin:left;animation:tbar linear forwards}
@@ -174,6 +182,8 @@ textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line)
 <script src="data/08_ppe.js"></script>
 <script src="data/09_frequent.js"></script>
 <script src="data/10_criteria.js"></script>
+<script src="data/20_pilgi1.js"></script>
+<script src="data/21_pilgi2.js"></script>
 <script>
 {
 /* ========== 기본 유틸 ========== */
@@ -186,7 +196,8 @@ const INT = [0, 1, 3, 7, 14, 30, 60, 120];          // 상자(b)별 복습 간�
 const STAGE = ['', '빈칸 터치', '고르기', '초성 힌트 쓰기', '직접 쓰기'];
 const LS = 'sx_state_v1', LSC = 'sx_custom_v1';
 const WK = '작업형·위험요인';                         // 작업형(영상) 전용 과목 — 필답형 모드에서는 숨김
-const inMode = c => c.s === '내 문제' || (c.s === WK) === (S.set.md === 'jak');
+const modeOf = c => c.mc ? 'pg' : c.s === WK ? 'jak' : 'pil';          // 실기 필답형 / 실기 작업형 / 필기
+const inMode = c => c.s === '내 문제' || modeOf(c) === (S.set.md || 'pil');
 
 /* ========== 문항 파서 ==========
    ## 과목 / Q 질문 @n / Q> 순서형 / - 항목 [핵심어|동의어] / * 해설 / ? 확인 필요 */
@@ -211,6 +222,9 @@ function parse(txt, defSubj) {
     if (td) { cur = null; tb = TABLES[td[1]] = { title: td[2], rows: [], note: '' }; continue; }
     if (tb && line.startsWith('|')) { tb.rows.push(line.replace(/^\||\|$/g, '').split('|').map(x => x.trim())); continue; }
     if (tb && line.startsWith('* ')) { tb.note += (tb.note ? '\n' : '') + line.slice(2); continue; }
+    const mm = line.match(/^QM\s+(.*)$/);
+    if (mm) { tb = null; cur = { s: subj, q: mm[1].trim(), ord: false, mc: true, opts: [], need: 1, items: [], note: '', chk: '' }; out.push(cur); continue; }
+    if (cur && cur.mc && /^[-=]\s/.test(line)) { cur.opts.push({ t: line.slice(2).trim(), ok: line[0] === '=' }); continue; }
     const m = line.match(/^Q(>?)\s+(.*)$/);
     if (m) {
       let q = m[2], need = 0; const n = q.match(/\s@(\d+)$/);
@@ -227,6 +241,7 @@ function parse(txt, defSubj) {
       (t[1] || '').split(',').forEach(r => { const [a, b] = r.split('-').map(Number); if (a) for (let k = a; k <= (b || a); k++) hl.add(k); });
       cur.tab = { k: t[0].trim(), hl }; }
   }
+  out.forEach(c => { if (!c.mc) return; const a = c.opts.find(o => o.ok); if (a) c.items = [{ text: a.t, parts: [{ k: 0, t: a.t }], keys: [[a.t]] }]; });
   out.forEach(c => { if (!c.ord) return;
     const labs = c.items.map(it => { const p = it.parts[0]; if (p.k !== undefined) return ''; const i = p.t.search(/[:：]/); return i > 0 ? p.t.slice(0, i).trim() : ''; });
     if (labs.every(Boolean)) { c.ord = false; c.lab = labs; c.need = c.items.length; } });   // '이름 : [답]' 짝짓기형 → 순서 무관
@@ -316,7 +331,7 @@ function stat(list) {
 function commit(id, ok) {
   rollDay(); const t = today(); let r = S.c[id], fresh = false;
   if (!r) { r = S.c[id] = { st: 1, b: 0, d: t, w: 0, lw: 0, n: 0 }; fresh = true; S.day.n++; }
-  const top = S.set.max; let again = false;
+  const top = BY[id] && BY[id].mc ? 1 : S.set.max; let again = false;
   r.n++; S.day.done++; if (ok) S.day.ok++;
   if (ok) {
     const st = Math.min(r.st, top);
@@ -374,8 +389,9 @@ function nextCard() {
   const id = SES.q.shift(), c = BY[id];
   if (!c) return nextCard();
   let st = SES.mode === 'exam' ? 4 : stageOf(id);
-  if (st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
-  const peek = SES.mode !== 'exam' && isWeak(id) && !SES.peek.has(id);   // 취약 문항은 정답을 먼저 보여 주고 시작
+  if (c.mc) st = 1;
+  else if (st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
+  const peek = SES.mode !== 'exam' && SES.mode !== 'mock' && isWeak(id) && !SES.peek.has(id);   // 취약 문항은 정답을 먼저 보여 주고 시작
   if (peek) SES.peek.add(id);
   SES.cur = { id, c, st, phase: peek ? 'peek' : 'ask', data: prep(c, st) };
 }
@@ -410,6 +426,7 @@ function tokensOf(t) {
   return out;
 }
 function prep(c, st) {
+  if (c.mc) return { kind: 'mc', opts: shuffle(c.opts), sel: -1, fix: false };
   if (st === 1) {
     let idx = c.items.map((_, i) => i);
     if (!c.ord && idx.length > 4) idx = shuffle(idx).slice(0, 4).sort((a, b) => a - b);
@@ -462,8 +479,8 @@ function renderHome() {
   const wl = wrongList().length, wk = weakList().length, hot = stat(CARDS.filter(c => c.hot));
   app.innerHTML = `
   <header class="band">
-    <div class="hrow"><div class="mode"><button data-md="pil" class="${S.set.md !== 'jak' ? 'on' : ''}">필답형</button><button data-md="jak" class="${S.set.md === 'jak' ? 'on' : ''}">작업형</button></div><button class="gear" id="goSet2" aria-label="설정">⚙ 설정${CL && CL.user ? ' · ☁' : ''}</button></div>
-    <h1>산업안전기사<br>실기 ${S.set.md === 'jak' ? '작업형' : '필답형'} 암기장</h1>
+    <div class="hrow"><div class="mode">${[['pil', '필답형'], ['jak', '작업형'], ['pg', '필기']].map(([k, t]) => `<button data-md="${k}" class="${(S.set.md || 'pil') === k ? 'on' : ''}">${t}</button>`).join('')}</div><button class="gear" id="goSet2" aria-label="설정">⚙ 설정${CL && CL.user ? ' · ☁' : ''}</button></div>
+    <h1>산업안전기사<br>${S.set.md === 'pg' ? '필기 문제은행' : '실기 ' + (S.set.md === 'jak' ? '작업형' : '필답형') + ' 암기장'}</h1>
     <div class="big"><b>${pct}%</b><span>암기 완료 · ${s.m} / ${s.tot}문항</span></div>
     <div class="meter"><i class="m1" style="width:${s.tot ? s.m / s.tot * 100 : 0}%"></i><i class="m2" style="width:${s.tot ? s.l / s.tot * 100 : 0}%"></i></div>
     <div class="legend"><span>■ 완료 ${s.m}</span><span>▧ 학습 중 ${s.l}</span><span>□ 새 문항 ${s.n}</span><span>연속 ${S.str.last >= today() - 1 ? S.str.n : 0}일</span></div>
@@ -477,7 +494,8 @@ function renderHome() {
     <button class="tile" id="goWrong"><b>오답노트</b><small>${wl}문항 다시 풀기</small></button>
     <button class="tile" id="goWeak"><b>⚠ 취약 문항</b><small>${wk ? wk + '문항 · 정답 먼저 보고 풀기' : '아직 없어요 (4번 이상 틀린 문항)'}</small></button>
     <button class="tile" id="goListen"><b>🎧 듣기 모드</b><small>문제와 정답을 읽어줘요</small></button>
-    <button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>
+    ${S.set.md === 'pg' ? `<button class="tile" id="goMock"><b>📝 모의고사</b><small>${S.mock ? `최근 ${S.mock.avg}점 · ${S.mock.pass ? '합격권' : '불합격'}` : `과목별 ${MOCK_N}문항 · 과락 채점`}</small></button>
+    <button class="tile" id="goMini"><b>⏱ 미니 모의고사</b><small>과목별 5문항</small></button>` : `<button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>`}
     <button class="tile" id="goList"><b>전체 암기장</b><small>검색 · 답 가리고 보기</small></button>
     <button class="tile" id="goSet"><b>설정</b><small>하루 ${S.set.np}문항 · ${S.set.max === 4 ? '4단계' : '터치 전용'}</small></button>
   </div>
@@ -486,14 +504,16 @@ function renderHome() {
       <div class="row"><span>${esc(sj)}</span><small>${t.m}/${t.tot} 완료${t.due ? ' · 복습 ' + t.due : ''}</small></div>
       <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
   </section>
-  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.24c · 듣기 모드·자동 넘김·취약 문항·암기 팁</p>`;
-  app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : '필답형 모드'); });
+  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.24d · 필기 탭(1차: 1·2과목)·모의고사</p>`;
+  app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : S.set.md === 'pg' ? '필기 모드 · 4지선다 문제은행' : '필답형 모드'); });
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), S.day.n >= S.set.np ? '추가 학습' : '오늘 학습');
   app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
   app.querySelector('#goWrong').onclick = () => startSession('wrong', wrongList().map(c => c.id), '오답노트');
   app.querySelector('#goWeak').onclick = () => startSession('weak', weakList().map(c => c.id), '취약 문항');
   app.querySelector('#goListen').onclick = () => go('listen');
-  app.querySelector('#goExam').onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
+  const gx = app.querySelector('#goExam'); if (gx) gx.onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
+  const gm = app.querySelector('#goMock'); if (gm) gm.onclick = () => startSession('mock', mockIds(MOCK_N), '모의고사');
+  const gi = app.querySelector('#goMini'); if (gi) gi.onclick = () => startSession('mock', mockIds(5), '미니 모의고사');
   app.querySelector('#goList').onclick = () => go('list');
   app.querySelector('#goSet').onclick = () => go('settings');
   app.querySelector('#goSet2').onclick = () => go('settings');
@@ -518,11 +538,16 @@ function renderStudy() {
   const { c, st, data, phase } = SES.cur;
   const pct = SES.total ? Math.min(100, SES.done / SES.total * 100) : 0;
   let body = '', acts = '';
-  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}<span class="chip st">${SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
+  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}<span class="chip st">${c.mc ? (SES.mode === 'mock' ? '모의고사 ' + (SES.done + 1) + '/' + SES.total : '4지선다') : SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
   if (phase === 'peek') {
     const ms = peekMs(c);
     body = `${head}<div class="peek"><p class="hint" style="margin:0">자주 틀린 문항이에요. 정답을 먼저 눈에 담고 시작해요</p><div class="tbar" style="margin:8px 0 12px"><i style="animation-duration:${ms}ms"></i></div>${answerHTML(c)}${tipHTML(c)}${tableHTML(c)}</div>`;
     acts = `<button class="btn" id="go">바로 풀기 ▶</button>`;
+  } else if (data.kind === 'mc') {
+    const fb = phase === 'fb';
+    body = `${head}<div class="mcl">${data.opts.map((o, k) => { let cls = '';
+      if (fb) cls = o.ok ? (data.fix || SES.cur.result.ok ? 'ok' : 'want') : k === data.sel ? 'bad' : 'dim';
+      return `<button class="mco ${cls}" data-m="${k}" ${fb && (o.ok ? data.fix || SES.cur.result.ok : true) ? 'disabled' : ''}><span class="bx">${'①②③④⑤⑥'[k] || k + 1}</span><span>${esc(o.t)}</span></button>`; }).join('')}</div>`;
   } else if (st === 1) {
     const bmap = {}; data.blanks.forEach((b, n) => bmap[b.i + ':' + b.j] = n);
     const lis = data.idx.map(i => `<li>${c.items.length > 1 ? `<span class="n">${i + 1}</span>` : ''}<span>${itemHTML(c.items[i], p => {
@@ -555,8 +580,10 @@ function renderStudy() {
     const r = SES.cur.result;
     const cp = SES.cur.cp || (SES.cur.cp = c.items.map(() => ''));
     const copyHTML = () => `<p class="hint">정답을 모두 따라 쓰면 넘어갈 수 있어요</p><div class="copy">${c.items.map((it, i) => `<p class="lab">${c.items.length > 1 ? (i + 1) + '. ' : ''}${itemHTML(it, p => '<b>' + esc(p.t) + '</b>')}</p><div class="fld ${cp[i] && itemHit(cp[i], it) ? 'ok' : ''}"><input data-c="${i}" value="${esc(cp[i])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i < c.items.length - 1 ? 'next' : 'done'}"></div>`).join('')}</div>`;
-    body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${r.ok ? answerHTML(c, r.hits) + (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : tipHTML(c) + tableHTML(c) + copyHTML()}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
-    acts = `${!r.ok && st >= 3 ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next" ${r.ok || c.items.every((it, i) => cp[i] && itemHit(cp[i], it)) ? '' : 'disabled'}>다음 ▶</button>`;
+    if (c.mc) body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : data.fix ? '이제 넘어가요' : '다시 볼게요'}</h3>${r.ok ? (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div>` : '') : `${data.fix ? '' : '<p class="hint" style="margin:0 0 8px">정답 보기를 직접 눌러야 넘어갈 수 있어요</p>'}${tipHTML(c)}${tableHTML(c)}`}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
+    else body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${r.ok ? answerHTML(c, r.hits) + (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : tipHTML(c) + tableHTML(c) + copyHTML()}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
+    acts = `${!r.ok && st >= 3 ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next" ${r.ok || (c.mc ? data.fix : c.items.every((it, i) => cp[i] && itemHit(cp[i], it))) ? '' : 'disabled'}>다음 ▶</button>`;
+    if (c.mc) acts = `<button class="btn" id="next" ${r.ok || data.fix ? '' : 'disabled'}>다음 ▶</button>`;
   }
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="학습 끝내기">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${SES.done}/${SES.total}</span></div>
   <main class="body">${body}</main>${acts ? `<div class="act"><div>${acts}</div></div>` : ''}`;
@@ -570,6 +597,11 @@ function bindStudy() {
     data.fill[data.pos] = { ok }; if (!ok) data.miss++;
     data.pos++;
     if (data.pos >= data.blanks.length) finish(data.miss === 0, null); else renderStudy();
+  });
+  app.querySelectorAll('.mco').forEach(b => b.onclick = () => {
+    const k = +b.dataset.m, o = data.opts[k];
+    if (SES.cur.phase === 'ask') { data.sel = k; if (SES.mode === 'mock') return mockAnswer(o.ok); return finish(o.ok, null); }
+    if (!SES.cur.result.ok && o.ok) { data.fix = true; renderStudy(); }   // 틀린 뒤 정답 보기를 눌러야 다음으로
   });
   app.querySelectorAll('.pick').forEach(b => b.onclick = () => { const k = +b.dataset.k, i = data.sel.indexOf(k); if (i >= 0) data.sel.splice(i, 1); else data.sel.push(k); renderStudy(); });
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { data.built.push(+b.dataset.t); renderStudy(); });
@@ -624,7 +656,34 @@ function advance() {
   else SES.done++;
   nextCard(); renderStudy(); scrollTo(0, 0);
 }
+const MOCK_N = 20;
+function mockIds(per) {   // 과목별로 per문항씩 무작위
+  const by = {}; CARDS.filter(c => c.mc && c.s !== '내 문제').forEach(c => (by[c.s] = by[c.s] || []).push(c));
+  return Object.keys(by).flatMap(s => shuffle(by[s]).slice(0, per).map(c => c.id));
+}
+function mockAnswer(ok) {
+  const id = SES.cur.id; SES.res = SES.res || []; SES.res.push({ id, ok }); SES.tries++; if (ok) SES.ok++;
+  if (!ok) { const r = S.c[id] || (S.c[id] = { st: 1, b: 0, d: today(), w: 0, lw: 0, n: 0 }); r.w++; r.lw = today(); save(); }
+  SES.done++; nextCard(); renderStudy(); scrollTo(0, 0);
+}
+function renderMockDone() {
+  const by = {}; (SES.res || []).forEach(x => { const s = BY[x.id].s; (by[s] = by[s] || { n: 0, ok: 0 }).n++; if (x.ok) by[s].ok++; });
+  const subs = Object.keys(by).map(s => ({ s, sc: Math.round(by[s].ok / by[s].n * 100), ...by[s] }));
+  const avg = subs.length ? Math.round(subs.reduce((a, x) => a + x.sc, 0) / subs.length) : 0;
+  const cut = subs.filter(x => x.sc < 40), pass = avg >= 60 && !cut.length;
+  const wrong = (SES.res || []).filter(x => !x.ok).map(x => BY[x.id]);
+  S.mock = { d: today(), avg, pass, n: SES.res.length }; save();
+  app.innerHTML = `<header class="band"><h1>${esc(SES.title)} 결과</h1></header><div class="stripe"></div>
+  <div class="done"><b>${avg}점</b><p style="font-size:20px;font-weight:800;color:${pass ? 'var(--ok)' : 'var(--bad)'}">${pass ? '합격권' : '불합격'}</p>
+  <p class="small">평균 60점 이상 · 과목별 40점 미만 과락${cut.length ? ' · 과락 ' + cut.length + '과목' : ''}</p></div>
+  <div class="pad"><div class="tbl"><div class="tw"><table><thead><tr><th>과목</th><th>맞힌 수</th><th>점수</th></tr></thead><tbody>${subs.map(x => `<tr class="${x.sc < 40 ? 'me' : ''}"><td>${esc(x.s.replace(/^필기\s*\d+\s*·\s*/, ''))}</td><td>${x.ok}/${x.n}</td><td>${x.sc}${x.sc < 40 ? ' 과락' : ''}</td></tr>`).join('')}</tbody></table></div></div>
+  ${wrong.length ? `<h3 style="margin:18px 0 8px">틀린 문항 ${wrong.length}개</h3>${wrong.map(c => `<div class="lcard" style="min-height:0;margin:8px 0"><p class="q" style="font-size:16px">${esc(c.q)}</p><p style="margin:0">✔ <b>${esc(c.items[0].text)}</b></p>${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}</div>`).join('')}` : ''}</div>
+  <div class="act"><div>${wrong.length ? '<button class="btn sub" id="rw">틀린 문항 다시 풀기</button>' : ''}<button class="btn" id="home">홈으로</button></div></div><div style="height:90px"></div>`;
+  app.querySelector('#home').onclick = () => { SES = null; go('home'); };
+  const rw = app.querySelector('#rw'); if (rw) rw.onclick = () => startSession('wrong', wrong.map(c => c.id), '모의고사 오답');
+}
 function renderDone() {
+  if (SES.mode === 'mock') return renderMockDone();
   const rate = SES.tries ? Math.round(SES.ok / SES.tries * 100) : 0;
   app.innerHTML = `<header class="band"><h1>${esc(SES.title)} 끝!</h1></header><div class="stripe"></div>
   <div class="done"><b>${rate}%</b><p>${SES.tries}번 풀어서 ${SES.ok}번 맞혔어요 · 문항 ${SES.done}개 마무리</p>
