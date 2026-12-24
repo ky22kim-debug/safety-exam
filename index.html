@@ -184,6 +184,9 @@ textarea{width:100%;min-height:130px;font-size:14px;border:2px solid var(--line)
 <script src="data/10_criteria.js"></script>
 <script src="data/20_pilgi1.js"></script>
 <script src="data/21_pilgi2.js"></script>
+<script src="data/22_pilgi3.js"></script>
+<script src="data/23_pilgi4.js"></script>
+<script src="data/24_pilgi5.js"></script>
 <script>
 {
 /* ========== 기본 유틸 ========== */
@@ -259,6 +262,29 @@ let S = load();
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} cloudDirty(); }
 function rollDay() { const t = today(); if (S.day.d !== t) S.day = { d: t, n: 0, done: 0, ok: 0 }; }
 
+/* ========== 기출(비공개): 이 기기 + 본인 계정 클라우드(users/{uid}/apps/safety-exam/bank)에만 저장 ========== */
+const LSB = 'sx_bank_v1';
+const getBank = () => { try { return JSON.parse(localStorage.getItem(LSB)) || {}; } catch (e) { return {}; } };
+const setBank = b => { try { localStorage.setItem(LSB, JSON.stringify(b)); } catch (e) { toast('기기 저장 공간이 부족해요'); } };
+const bankCol = () => CL.db.collection('users').doc(CL.user.uid).collection('apps').doc('safety-exam').collection('bank');
+async function bankPull() {   // 로그인 시: 클라우드 회차를 내려받고, 이 기기에만 있던 회차는 올린다
+  if (!CL.user) return;
+  try {
+    const snap = await bankCol().get(), b = getBank(), cloud = {};
+    snap.forEach(d => { const x = d.data(); if (x && x.text) cloud[d.id] = { title: x.title, text: x.text, n: x.n || 0 }; });
+    for (const k of Object.keys(b)) if (!cloud[k]) { await bankCol().doc(k).set({ ...b[k], at: Date.now() }); cloud[k] = b[k]; }
+    if (JSON.stringify(cloud) !== JSON.stringify(b)) { setBank(cloud); build(); const v = location.hash.slice(1) || 'home'; if (!SES && v !== 'study') render(); }
+  } catch (e) { console.warn('bank', e); }
+}
+async function bankAdd(text, name) {
+  const cards = parse(text, '기출'); if (!cards.length) return 0;
+  const t = (String(text).match(/^\s*#\s+(.+)$/m) || [])[1] || name || '기출';
+  const k = 'b' + Date.now().toString(36), b = getBank(); b[k] = { title: t.trim(), text, n: cards.length }; setBank(b); build();
+  if (CL.user) { try { await bankCol().doc(k).set({ ...b[k], at: Date.now() }); } catch (e) { toast('클라우드 저장 실패 · 이 기기에만 저장됐어요'); } }
+  return cards.length;
+}
+async function bankDel(k) { const b = getBank(); delete b[k]; setBank(b); build(); if (CL.user) { try { await bankCol().doc(k).delete(); } catch (e) {} } }
+
 /* ========== 문항 구성 ========== */
 let CARDS = [], BY = {}, SUBJ = [];
 function build() {
@@ -266,6 +292,7 @@ function build() {
   const all = [];
   (window.SX || []).forEach(t => all.push(...parse(t)));
   if (custom.trim()) all.push(...parse(custom, '내 문제'));
+  Object.entries(getBank()).forEach(([k, b]) => parse(b.text, '기출').forEach(c => { c.src = b.title; c.bk = k; all.push(c); }));
   const seen = {};
   all.forEach(c => { let id = hash(c.s + '|' + c.q); while (seen[id]) id += 'x'; seen[id] = 1; c.id = id;
     if (!c.need || c.need > c.items.length) c.need = c.items.length; });
@@ -465,6 +492,7 @@ function render() {
   if (v === 'list') return renderList();
   if (v === 'settings') return renderSettings();
   if (v === 'listen') return renderListen();
+  if (v === 'bank') return renderBank();
   return renderHome();
 }
 let toastT = 0;
@@ -495,7 +523,8 @@ function renderHome() {
     <button class="tile" id="goWeak"><b>⚠ 취약 문항</b><small>${wk ? wk + '문항 · 정답 먼저 보고 풀기' : '아직 없어요 (4번 이상 틀린 문항)'}</small></button>
     <button class="tile" id="goListen"><b>🎧 듣기 모드</b><small>문제와 정답을 읽어줘요</small></button>
     ${S.set.md === 'pg' ? `<button class="tile" id="goMock"><b>📝 모의고사</b><small>${S.mock ? `최근 ${S.mock.avg}점 · ${S.mock.pass ? '합격권' : '불합격'}` : `과목별 ${MOCK_N}문항 · 과락 채점`}</small></button>
-    <button class="tile" id="goMini"><b>⏱ 미니 모의고사</b><small>과목별 5문항</small></button>` : `<button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>`}
+    <button class="tile" id="goMini"><b>⏱ 미니 모의고사</b><small>과목별 5문항</small></button>
+    <button class="tile" id="goBank"><b>📄 기출 회차</b><small>${Object.keys(getBank()).length ? Object.keys(getBank()).length + '개 회차 · 실전처럼 풀기' : '설정에서 가져오기 (비공개)'}</small></button>` : `<button class="tile" id="goExam"><b>쓰기 시험</b><small>무작위 20문항 직접 쓰기</small></button>`}
     <button class="tile" id="goList"><b>전체 암기장</b><small>검색 · 답 가리고 보기</small></button>
     <button class="tile" id="goSet"><b>설정</b><small>하루 ${S.set.np}문항 · ${S.set.max === 4 ? '4단계' : '터치 전용'}</small></button>
   </div>
@@ -504,7 +533,7 @@ function renderHome() {
       <div class="row"><span>${esc(sj)}</span><small>${t.m}/${t.tot} 완료${t.due ? ' · 복습 ' + t.due : ''}</small></div>
       <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
   </section>
-  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.24d · 필기 탭(1차: 1·2과목)·모의고사</p>`;
+  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.24e · 필기 5과목 전체·모의고사·기출 가져오기</p>`;
   app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : S.set.md === 'pg' ? '필기 모드 · 4지선다 문제은행' : '필답형 모드'); });
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), S.day.n >= S.set.np ? '추가 학습' : '오늘 학습');
   app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
@@ -513,6 +542,7 @@ function renderHome() {
   app.querySelector('#goListen').onclick = () => go('listen');
   const gx = app.querySelector('#goExam'); if (gx) gx.onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
   const gm = app.querySelector('#goMock'); if (gm) gm.onclick = () => startSession('mock', mockIds(MOCK_N), '모의고사');
+  const gb = app.querySelector('#goBank'); if (gb) gb.onclick = () => go('bank');
   const gi = app.querySelector('#goMini'); if (gi) gi.onclick = () => startSession('mock', mockIds(5), '미니 모의고사');
   app.querySelector('#goList').onclick = () => go('list');
   app.querySelector('#goSet').onclick = () => go('settings');
@@ -538,7 +568,7 @@ function renderStudy() {
   const { c, st, data, phase } = SES.cur;
   const pct = SES.total ? Math.min(100, SES.done / SES.total * 100) : 0;
   let body = '', acts = '';
-  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}<span class="chip st">${c.mc ? (SES.mode === 'mock' ? '모의고사 ' + (SES.done + 1) + '/' + SES.total : '4지선다') : SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
+  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.src ? `<span class="chip">기출 · ${esc(c.src)}</span>` : ''}${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}<span class="chip st">${c.mc ? (SES.mode === 'mock' ? '모의고사 ' + (SES.done + 1) + '/' + SES.total : '4지선다') : SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>`;
   if (phase === 'peek') {
     const ms = peekMs(c);
     body = `${head}<div class="peek"><p class="hint" style="margin:0">자주 틀린 문항이에요. 정답을 먼저 눈에 담고 시작해요</p><div class="tbar" style="margin:8px 0 12px"><i style="animation-duration:${ms}ms"></i></div>${answerHTML(c)}${tipHTML(c)}${tableHTML(c)}</div>`;
@@ -672,7 +702,8 @@ function renderMockDone() {
   const avg = subs.length ? Math.round(subs.reduce((a, x) => a + x.sc, 0) / subs.length) : 0;
   const cut = subs.filter(x => x.sc < 40), pass = avg >= 60 && !cut.length;
   const wrong = (SES.res || []).filter(x => !x.ok).map(x => BY[x.id]);
-  S.mock = { d: today(), avg, pass, n: SES.res.length }; save();
+  if (SES.bk) { S.bm = S.bm || {}; S.bm[SES.bk] = { d: today(), avg, pass }; } else S.mock = { d: today(), avg, pass, n: SES.res.length };
+  save();
   app.innerHTML = `<header class="band"><h1>${esc(SES.title)} 결과</h1></header><div class="stripe"></div>
   <div class="done"><b>${avg}점</b><p style="font-size:20px;font-weight:800;color:${pass ? 'var(--ok)' : 'var(--bad)'}">${pass ? '합격권' : '불합격'}</p>
   <p class="small">평균 60점 이상 · 과목별 40점 미만 과락${cut.length ? ' · 과락 ' + cut.length + '과목' : ''}</p></div>
@@ -779,6 +810,18 @@ function renderListen() {
 }
 addEventListener('hashchange', () => { if (view() !== 'listen') listenStop(); });
 
+/* ---- 기출 회차 목록 ---- */
+function renderBank() {
+  const b = getBank(), ks = Object.keys(b).sort((x, y) => b[x].title.localeCompare(b[y].title, 'ko'));
+  app.innerHTML = `<div class="top"><button class="x" id="bq" aria-label="닫기">✕</button><strong style="flex:1">📄 기출 회차</strong></div>
+  <main class="body">${ks.length ? ks.map(k => { const ids = CARDS.filter(c => c.bk === k).map(c => c.id), r = (S.bm || {})[k];
+    return `<button class="subj" data-bk="${k}"><div class="row"><span>${esc(b[k].title)}</span><small>${ids.length}문항${r ? ` · 최근 ${r.avg}점 ${r.pass ? '합격권' : '불합격'}` : ''}</small></div></button>`; }).join('')
+    : '<p class="hint" style="margin-top:16px">가져온 기출이 없어요. 설정 → <b>기출 가져오기</b>에서 회차 파일을 불러오세요. 본인 계정과 이 기기에만 저장되고 공개 사이트에는 올라가지 않아요.</p>'}
+  <p class="small" style="margin-top:14px">회차를 누르면 실제 시험처럼 순서대로 풀고, 끝나면 과목별 점수와 과락을 보여줘요. 가져온 기출 문항은 '오늘 학습'에도 섞여 나와요.</p></main>`;
+  app.querySelector('#bq').onclick = () => go('home');
+  app.querySelectorAll('[data-bk]').forEach(x => x.onclick = () => { const k = x.dataset.bk; const ids = CARDS.filter(c => c.bk === k).map(c => c.id); startSession('mock', ids, b[k].title); SES.bk = k; });
+}
+
 /* ---- 전체 암기장 ---- */
 let LF = { q: '', s: -1, hide: true, open: {} };
 function renderList() {
@@ -862,6 +905,7 @@ function onAuth(user) {
   CL.user = user; if (CL.unsub) { CL.unsub(); CL.unsub = null; }
   if (user) {
     clStatus('동기화 중…');
+    bankPull();
     CL.unsub = docRef().onSnapshot(snap => {   // 다른 기기가 올리면 바로 합친다
       if (snap.metadata.hasPendingWrites) return;
       const remote = snap.exists ? snap.data() : null, mine = snapOf(S, getCustom());
@@ -920,6 +964,10 @@ function renderSettings() {
     <textarea id="bk" placeholder="복원하려면 백업 내용을 여기에 붙여넣으세요"></textarea>
     <div class="row2"><button id="cp">백업 내용 복사</button><button id="rs">붙여넣은 내용으로 복원</button></div>
     <p class="small">로그인하지 않으면 진도는 이 기기에만 저장돼요. 동기화를 쓰지 않는다면 기기를 바꾸기 전에 백업해 두세요. 복원하면 이 기기의 진도가 기준이 되어 클라우드 진도도 교체돼요.</p>
+    <label>기출 가져오기 (비공개)</label>
+    <div class="row2"><button id="bkf">회차 파일 불러오기</button><input type="file" id="bkfi" accept=".txt,.md,text/plain" multiple hidden></div>
+    ${Object.entries(getBank()).map(([k, b]) => `<div class="row2" style="align-items:center"><span style="flex:1">📄 ${esc(b.title)} <small class="small">${b.n || ''}문항</small></span><button class="danger" data-bd="${k}">삭제</button></div>`).join('')}
+    <p class="small">회차별 텍스트 파일(첫 줄 '# 회차 제목', 문항은 QM 형식)을 불러오면 ${CL.user ? '이 기기와 본인 계정 클라우드' : '이 기기(로그인하면 본인 계정 클라우드에도)'}에만 저장돼요. 공개 사이트·GitHub에는 올라가지 않아요.</p>
     <label>내 문제 추가</label>
     <textarea id="cu" placeholder="## 내 과목
 Q 질문을 쓰세요 @2
@@ -941,6 +989,9 @@ Q 질문을 쓰세요 @2
   app.querySelectorAll('[data-mx]').forEach(b => b.onclick = () => { S.set.max = +b.dataset.mx; S.setAt = Date.now(); save(); renderSettings(); });
   $('#cp').onclick = async () => { const txt = JSON.stringify(S); $('#bk').value = txt; try { await navigator.clipboard.writeText(txt); toast('백업 내용을 복사했어요'); } catch (e) { $('#bk').select(); toast('아래 내용을 길게 눌러 복사하세요'); } };
   $('#rs').onclick = () => { try { const o = JSON.parse($('#bk').value); if (!o || !o.c) throw 0; o.rz = Date.now(); localStorage.setItem(LS, JSON.stringify(o)); S = load(); cloudDirty(); toast('복원했어요'); renderSettings(); } catch (e) { toast('백업 형식이 올바르지 않아요'); } };
+  const fi = $('#bkfi'); $('#bkf').onclick = () => fi.click();
+  fi.onchange = async () => { let tot = 0, sets = 0; for (const f of fi.files) { const n = await bankAdd(await f.text(), f.name.replace(/\.[^.]+$/, '')); if (n) { tot += n; sets++; } } toast(sets ? `기출 ${sets}개 회차 · ${tot}문항을 가져왔어요` : '인식된 문항이 없어요 (형식 확인)'); renderSettings(); };
+  app.querySelectorAll('[data-bd]').forEach(x => x.onclick = async () => { if (!confirm('이 회차를 삭제할까요? (다른 기기에서도 지워져요)')) return; await bankDel(x.dataset.bd); renderSettings(); });
   $('#cs').onclick = () => { const v = $('#cu').value; const n = parse(v, '내 문제').length; try { localStorage.setItem(LSC, v); } catch (e) {} S.cuAt = Date.now(); save(); build(); toast(n ? `내 문제 ${n}개를 저장했어요` : '저장했어요 (인식된 문제 없음)'); renderSettings(); };
   $('#rz').onclick = () => { if (!resetArm) { resetArm = true; renderSettings(); return; } resetArm = false; S = { c: {}, day: { d: 0, n: 0, done: 0, ok: 0 }, str: { last: 0, n: 0 }, set: S.set, setAt: S.setAt, cuAt: S.cuAt, rz: Date.now() }; save(); toast('진도를 초기화했어요'); renderSettings(); };
 }
