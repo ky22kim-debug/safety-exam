@@ -134,6 +134,23 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .ans b{background:light-dark(#fff1c2,#4a3a05);padding:0 3px;border-radius:3px}
 .note{font-size:14px;color:var(--mut);margin:8px 0 0;white-space:pre-line}
 .chk{font-size:13px;margin:8px 0 0;color:light-dark(#8a5a00,#ffcf5c)}
+.fxl{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.fxd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;text-align:left;min-height:54px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:18px;color:inherit;font-family:inherit}
+.fxd.on{border-color:var(--sel)}.fxd.ok{border-color:var(--ok);background:var(--okb)}.fxd.bad{border-color:var(--bad);background:var(--badb)}
+.fxlab{font-weight:700;color:var(--mut)}.fxe{flex:1;word-break:break-all;line-height:1.6}.fxe .ph{color:var(--mut);font-size:15px}
+.fv{font-style:normal;background:var(--selb);color:var(--sel);border-radius:6px;padding:1px 6px;margin:0 1px;font-size:15px;white-space:nowrap}
+.fxv{margin-left:auto;font-weight:700;color:var(--sel);font-size:16px}
+.fxh{background:var(--soft);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:16px;line-height:1.7}
+.fxh .m{display:inline-block;min-width:1.4em;text-align:center;border-bottom:2px solid var(--mut);color:transparent}
+.fxa{font-size:17px;line-height:1.8;margin:4px 0}
+.kp{display:block;max-width:680px;margin:0 auto 8px}
+.kpv{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.kpv button{border:0;border-radius:10px;padding:8px 10px;background:var(--selb);color:var(--sel);font-size:14px;font-weight:600;font-family:inherit}
+.kpv button.ac{background:var(--badb);color:var(--bad);margin-left:auto}
+.kpg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.kpg button{min-height:42px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font-size:18px;font-weight:600;font-family:inherit}
+.kpg button.o{background:light-dark(#e6e6e2,#2c2e33)}
+.body.kpb{padding-bottom:400px}
 .act{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .act div{max-width:680px;margin:0 auto;display:flex;gap:8px}
 .btn{flex:1;min-height:54px;border-radius:14px;border:0;font-size:17px;font-weight:700;background:#141414;color:#ffc20e}
@@ -241,6 +258,10 @@ function parse(txt, defSubj) {
     else if (line.startsWith('? ')) cur.chk = line.slice(2);
     else if (line.startsWith('! ')) cur.hot = true;
     else if (line.startsWith('M ')) cur.tip = line.slice(2).trim();
+    else if (/^V\s/.test(line)) cur.vars = line.slice(2).split(',').map(x => x.trim()).filter(Boolean);   // 공식 문제의 변수 버튼
+    else if (/^F\s/.test(line)) (cur.fxl = cur.fxl || []).push(line.slice(2).trim());                     // 정답 공식 (좌변 = 우변)
+    else if (/^C\s/.test(line)) cur.cx = line.slice(2).trim();                                            // 계산 문제의 모범 계산식
+    else if (/^H\s/.test(line)) cur.hint = line.slice(2).trim();                                          // 계산 문제의 공식 힌트
     else if (/^T\s/.test(line)) { const t = line.slice(2).split(/\s:\s/); const hl = new Set();   // T 키 : 1-4,7 → 강조할 행 번호
       (t[1] || '').split(',').forEach(r => { const [a, b] = r.split('-').map(Number); if (a) for (let k = a; k <= (b || a); k++) hl.add(k); });
       cur.tab = { k: t[0].trim(), hl }; }
@@ -249,7 +270,124 @@ function parse(txt, defSubj) {
   out.forEach(c => { if (!c.ord) return;
     const labs = c.items.map(it => { const p = it.parts[0]; if (p.k !== undefined) return ''; const i = p.t.search(/[:：]/); return i > 0 ? p.t.slice(0, i).trim() : ''; });
     if (labs.every(Boolean)) { c.ord = false; c.lab = labs; c.need = c.items.length; } });   // '이름 : [답]' 짝짓기형 → 순서 무관
+  out.forEach(fxSetup);
   return out.filter(c => c.items.length);
+}
+
+/* ========== 식 입력기: 토큰화·계산·채점 ========== */
+const FX_FN = ['log', 'ln', 'cos', 'sin', 'tan'];
+const FX_OPC = ['+', '−', '×', '÷', '^', '(', ')', '√', '²'];
+const fxIsNum = t => /^(\d+\.?\d*|\.\d+)$/.test(t);
+function fxTok(src, vars) {   // 데이터의 식 문자열 → 토큰 배열
+  const s = String(src).replace(/(\d),(?=\d{3})/g, '$1'), vs = (vars || []).slice().sort((a, b) => b.length - a.length), out = [];
+  const alias = { '-': '−', '*': '×', '·': '×', '/': '÷' };
+  for (let i = 0; i < s.length;) {
+    const ch = s[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    const v = vs.find(v => s.startsWith(v, i)); if (v) { out.push(v); i += v.length; continue; }
+    const n = s.slice(i).match(/^(\d+\.?\d*|\.\d+)/); if (n) { out.push(n[0]); i += n[0].length; continue; }
+    const f = FX_FN.find(f => s.startsWith(f, i)); if (f) { out.push(f); i += f.length; continue; }
+    if (FX_OPC.includes(ch) || ch === 'π' || ch === 'e') { out.push(ch); i++; continue; }
+    if (alias[ch]) { out.push(alias[ch]); i++; continue; }
+    throw new Error('식 해석 실패: ' + s.slice(i));
+  }
+  return out;
+}
+function fxEval(tk, env) {   // 사칙연산·거듭제곱·√·²·log/ln·삼각함수(도 단위)·암묵적 곱셈
+  let p = 0; const pk = () => tk[p], nx = () => tk[p++];
+  const prim0 = t => t !== undefined && (fxIsNum(t) || t === '(' || t === '√' || t === 'π' || t === 'e' || FX_FN.includes(t) || t in env);
+  const expr = () => { let v = term(); while (pk() === '+' || pk() === '−') { const o = nx(), r = term(); v = o === '+' ? v + r : v - r; } return v; };
+  const term = () => { let v = unary(); for (;;) { const t = pk(); if (t === '×' || t === '÷') { nx(); const r = unary(); v = t === '×' ? v * r : v / r; } else if (prim0(t)) v *= unary(); else break; } return v; };
+  const unary = () => { if (pk() === '−') { nx(); return -unary(); } if (pk() === '+') { nx(); return unary(); } return power(); };
+  const power = () => { const b = post(); if (pk() === '^') { nx(); return Math.pow(b, unary()); } return b; };
+  const post = () => { let v = prim(); while (pk() === '²') { nx(); v = v * v; } return v; };
+  const prim = () => {
+    const t = nx(); if (t === undefined) throw 0;
+    if (fxIsNum(t)) return parseFloat(t);
+    if (t === 'π') return Math.PI; if (t === 'e') return Math.E;
+    if (t === '(') { const v = expr(); if (nx() !== ')') throw 0; return v; }
+    if (t === '√') return Math.sqrt(post());
+    if (FX_FN.includes(t)) { let v; if (pk() === '(') { nx(); v = expr(); if (nx() !== ')') throw 0; } else v = post(); const d = Math.PI / 180;
+      return t === 'log' ? Math.log10(v) : t === 'ln' ? Math.log(v) : t === 'cos' ? Math.cos(v * d) : t === 'sin' ? Math.sin(v * d) : Math.tan(v * d); }
+    if (t in env) return env[t];
+    throw 0;
+  };
+  const v = expr(); if (p !== tk.length) throw 0; return v;
+}
+const fxClose = tk => { let d = 0; tk.forEach(t => { if (t === '(') d++; else if (t === ')') d--; }); return d > 0 ? tk.concat(Array(d).fill(')')) : tk; };   // 닫는 괄호는 자동으로
+const fxVal = (tk, env) => { try { const v = fxEval(fxClose(tk), env || {}); return Number.isFinite(v) ? v : NaN; } catch (e) { return NaN; } };
+const fxHasOp = tk => tk.some(t => ['+', '−', '×', '÷', '^', '√', '²'].includes(t) || FX_FN.includes(t));
+function fxSame(a, b, vars) {   // 변수에 무작위 값을 넣어 두 식이 같은 값을 내는지 확인 (순서·형태가 달라도 같은 식이면 정답)
+  for (let k = 0; k < 5; k++) {
+    const env = {}; vars.forEach(v => env[v] = 1.3 + Math.random() * 7.4);
+    const x = fxVal(a, env), y = fxVal(b, env);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x - y) > 1e-7 * Math.max(1, Math.abs(y))) return false;
+  }
+  return true;
+}
+const FX_TOL = 0.005;   // 계산 문제 허용 오차 ±0.5%
+const fxCalcOk = (tk, want) => { if (!fxHasOp(tk)) return false; const v = fxVal(tk); return Number.isFinite(v) && Math.abs(v - want) <= FX_TOL * Math.abs(want) + 1e-12; };
+function fxSetup(c) {   // 파싱 후: 공식(F)·계산(C) 카드 준비
+  try {
+    if (c.fxl) {
+      const vars = c.vars || [];
+      c.fx = { vars, lines: c.fxl.map(src => { const m = src.match(/^(.+?)\s=\s(.+)$/); const tk = fxTok(m ? m[2] : src, vars);
+        const env = {}; vars.forEach(v => env[v] = 2.7); if (!Number.isFinite(fxVal(tk, env))) throw new Error('식 계산 불가: ' + src);
+        return { lab: m ? m[1].trim() : '', tk }; }) };
+    }
+    if (c.cx) { const tk = fxTok(c.cx, []), val = fxVal(tk); if (!Number.isFinite(val)) throw new Error('계산 불가: ' + c.cx); c.calc = { tk, val }; }
+  } catch (e) { console.warn(c.q, e.message); delete c.fx; delete c.calc; }
+  c.ex = !!(c.fx || c.calc);
+}
+const fxNum = v => { if (!Number.isFinite(v)) return ''; const a = Math.abs(v); return (a !== 0 && (a < 1e-3 || a >= 1e9)) ? v.toExponential(3) : String(+v.toFixed(a < 1 ? 4 : a < 100 ? 3 : 2)); };
+function fxHTML(tk, mask) {   // 토큰 → 화면 표시 (mask: 가릴 토큰 위치)
+  return tk.map((t, i) => {
+    if (mask && mask.has(i)) return '<span class="m">□</span>';
+    if (fxIsNum(t)) return esc(t);
+    if (['+', '−', '×', '÷'].includes(t)) return ' ' + t + ' ';
+    if (FX_FN.includes(t) || FX_OPC.includes(t) || t === 'π' || t === 'e') return esc(t);
+    return `<i class="fv">${esc(t)}</i>`;
+  }).join('');
+}
+const fxOperands = tk => tk.map((t, i) => (fxIsNum(t) || !(FX_FN.includes(t) || FX_OPC.includes(t) || t === 'π' || t === 'e')) ? i : -1).filter(i => i >= 0);
+function fxPrep(c, st) {
+  const n = c.calc ? 1 : c.fx.lines.length;
+  const masks = c.fx ? c.fx.lines.map(L => { const ops = fxOperands(L.tk); if (st === 3) return new Set(ops); const k = Math.max(1, Math.ceil(ops.length / 2)); return new Set(shuffle(ops).slice(0, k)); }) : [];
+  return { kind: 'fx', n, ex: Array.from({ length: n }, () => []), act: 0, masks };
+}
+function fxLineOk(c, i, tk) { return c.calc ? fxCalcOk(tk, c.calc.val) : fxSame(fxClose(tk), c.fx.lines[i].tk, c.fx.vars); }
+function fxHintHTML(c, st) {   // 단계별 힌트
+  if (SES.mode === 'exam' || st >= 4) return '';
+  if (c.fx) {
+    return `<div class="fxh">${c.fx.lines.map((L, i) => `<div>${L.lab ? esc(L.lab) + ' = ' : ''}${fxHTML(L.tk, st === 1 ? null : SES.cur.data.masks[i])}</div>`).join('')}</div>`;
+  }
+  const h = c.hint || ''; if (!h) return '';
+  const k = h.indexOf('=');
+  if (st === 1) return `<div class="fxh">${esc(h)}</div>`;
+  if (st === 2) return `<div class="fxh">${esc(k > 0 ? h.slice(0, k + 1) : '')}${esc(k > 0 ? h.slice(k + 1) : h).replace(/(?!cos|log|ln)[가-힣A-Za-zλθ]+\d*/g, m => ['cos', 'log', 'ln', 'e'].includes(m) ? m : '<span class="m">□</span>')}</div>`;
+  return k > 0 ? `<div class="fxh">${esc(h.slice(0, k))} = ?</div>` : '';
+}
+function fxAnsHTML(c) {   // 정답 공식/계산식 표시
+  if (c.fx) return c.fx.lines.map(L => `<p class="fxa">${L.lab ? esc(L.lab) + ' = ' : ''}${fxHTML(L.tk)}</p>`).join('');
+  return `${c.hint ? `<p class="fxa">${esc(c.hint)}</p>` : ''}<p class="fxa">${fxHTML(c.calc.tk)} = <b>${fxNum(c.calc.val)}</b></p>`;
+}
+function fxRowsHTML(c, arr, act, res, attr) {   // 입력 칸
+  return `<div class="fxl">${arr.map((tk, i) => { const L = c.fx && c.fx.lines[i]; const v = c.calc && tk.length ? fxVal(tk) : NaN;
+    return `<button class="fxd ${i === act ? 'on' : ''} ${res ? (res[i] ? 'ok' : 'bad') : ''}" ${attr}="${i}">${L && L.lab ? `<span class="fxlab">${esc(L.lab)} =</span>` : ''}<span class="fxe">${tk.length ? fxHTML(tk) : '<span class="ph">아래 키패드로 식 입력</span>'}</span>${Number.isFinite(v) ? `<span class="fxv">= ${fxNum(v)}</span>` : ''}</button>`; }).join('')}</div>`;
+}
+const KP_KEYS = ['7', '8', '9', '÷', '⌫', '4', '5', '6', '×', '(', '1', '2', '3', '−', ')', '0', '.', 'π', '+', '^', '√', '²', 'e', 'log', 'cos'];
+function kpHTML(c) {
+  const vars = c.fx ? c.fx.vars : [];
+  return `<section class="kp"><span class="kpv">${vars.map(v => `<button data-kv="${esc(v)}">${esc(v)}</button>`).join('')}<button class="ac" data-kk="AC">AC</button></span><span class="kpg">${KP_KEYS.map(k => `<button class="${/^[\d.]$/.test(k) ? '' : 'o'}" data-kk="${k}">${k}</button>`).join('')}</span></section>`;
+}
+function fxPush(arr, k) {   // 키 입력을 토큰 배열에 반영
+  const last = arr[arr.length - 1];
+  if (k === 'AC') { arr.length = 0; return; }
+  if (k === '⌫') { if (last && fxIsNum(last) && last.length > 1) arr[arr.length - 1] = last.slice(0, -1); else arr.pop(); return; }
+  if (/^\d$/.test(k)) { if (last && fxIsNum(last)) arr[arr.length - 1] = last + k; else arr.push(k); return; }
+  if (k === '.') { if (last && fxIsNum(last)) { if (!last.includes('.')) arr[arr.length - 1] = last + '.'; } else arr.push('0.'); return; }
+  if (FX_FN.includes(k)) { arr.push(k, '('); return; }
+  arr.push(k);
 }
 
 /* ========== 상태 저장 ========== */
@@ -418,7 +556,7 @@ function nextCard() {
   if (!c) return nextCard();
   let st = SES.mode === 'exam' ? 4 : stageOf(id);
   if (c.mc) st = 1;
-  else if (st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
+  else if (!c.ex && st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
   const peek = SES.mode !== 'exam' && SES.mode !== 'mock' && isWeak(id) && !SES.peek.has(id);   // 취약 문항은 정답을 먼저 보여 주고 시작
   if (peek) SES.peek.add(id);
   SES.cur = { id, c, st, phase: peek ? 'peek' : 'ask', data: prep(c, st) };
@@ -455,6 +593,7 @@ function tokensOf(t) {
 }
 function prep(c, st) {
   if (c.mc) return { kind: 'mc', opts: shuffle(c.opts), sel: -1, fix: false };
+  if (c.ex) return fxPrep(c, st);
   if (st === 1) {
     let idx = c.items.map((_, i) => i);
     if (!c.ord && idx.length > 4) idx = shuffle(idx).slice(0, 4).sort((a, b) => a - b);
@@ -534,7 +673,7 @@ function renderHome() {
       <div class="row"><span>${esc(sj)}</span><small>${t.m}/${t.tot} 완료${t.due ? ' · 복습 ' + t.due : ''}</small></div>
       <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
   </section>
-  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.26c · 벌목 조문 원문 반영</p>`;
+  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.26d · 계산·공식 식 입력기</p>`;
   app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : S.set.md === 'pg' ? '필기 모드 · 4지선다 문제은행' : '필답형 모드'); });
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), S.day.n >= S.set.np ? '추가 학습' : '오늘 학습');
   app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
@@ -580,6 +719,9 @@ function renderStudy() {
     body = `${head}<div class="mcl">${data.opts.map((o, k) => { let cls = '';
       if (fb) cls = o.ok ? (data.fix || SES.cur.result.ok ? 'ok' : 'want') : k === data.sel ? 'bad' : 'dim';
       return `<button class="mco ${cls}" data-m="${k}" ${fb && (o.ok ? data.fix || SES.cur.result.ok : true) ? 'disabled' : ''}><span class="bx">${'①②③④⑤⑥'[k] || k + 1}</span><span>${esc(o.t)}</span></button>`; }).join('')}</div>`;
+  } else if (data.kind === 'fx') {
+    body = `${head}<p class="hint">${c.calc ? '식을 입력하면 앱이 계산해요 · 숫자만 입력하면 채점하지 않아요' : '공식을 입력하세요 · 순서가 달라도 같은 식이면 정답'}${c.fx && c.fx.lines.length > 1 ? ' · 칸을 눌러 바꿔 입력' : ''}</p>${fxHintHTML(c, st)}${fxRowsHTML(c, data.ex, phase === 'ask' ? data.act : -1, phase === 'fb' ? data.res : null, 'data-fd')}`;
+    if (phase === 'ask') acts = `<button class="btn sub" id="pass">모르겠음</button><button class="btn" id="chk" ${data.ex.some(t => t.length) ? '' : 'disabled'}>채점</button>`;
   } else if (st === 1) {
     const bmap = {}; data.blanks.forEach((b, n) => bmap[b.i + ':' + b.j] = n);
     const lis = data.idx.map(i => `<li>${c.items.length > 1 ? `<span class="n">${i + 1}</span>` : ''}<span>${itemHTML(c.items[i], p => {
@@ -613,12 +755,15 @@ function renderStudy() {
     const cp = SES.cur.cp || (SES.cur.cp = c.items.map(() => ''));
     const copyHTML = () => `<p class="hint">정답을 모두 따라 쓰면 넘어갈 수 있어요</p><div class="copy">${c.items.map((it, i) => `<p class="lab">${c.items.length > 1 ? (i + 1) + '. ' : ''}${itemHTML(it, p => '<b>' + esc(p.t) + '</b>')}</p><div class="fld ${cp[i] && itemHit(cp[i], it) ? 'ok' : ''}"><input data-c="${i}" value="${esc(cp[i])}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i < c.items.length - 1 ? 'next' : 'done'}"></div>`).join('')}</div>`;
     if (c.mc) body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : data.fix ? '이제 넘어가요' : '다시 볼게요'}</h3>${r.ok ? (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div>` : '') : `${data.fix ? '' : '<p class="hint" style="margin:0 0 8px">정답 보기를 직접 눌러야 넘어갈 수 있어요</p>'}${tipHTML(c)}${tableHTML(c)}`}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
+    else if (c.ex) { const cpx = SES.cur.cpx || (SES.cur.cpx = Array.from({ length: data.n }, () => [])); if (SES.cur.cpa === undefined) SES.cur.cpa = 0;
+      body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${fxAnsHTML(c)}${r.ok ? (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : (tipQ ? '' : tipHTML(c)) + tableHTML(c) + `<p class="hint">정답 식을 키패드로 따라 입력하면 넘어갈 수 있어요</p>${fxRowsHTML(c, cpx, SES.cur.cpa, cpx.map((t, i) => t.length ? fxLineOk(c, i, t) : null).some(x => x !== null) ? cpx.map((t, i) => fxLineOk(c, i, t)) : null, 'data-fc')}`}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`; }
     else body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${r.ok ? answerHTML(c, r.hits) + (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : (tipQ ? '' : tipHTML(c)) + tableHTML(c) + copyHTML()}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
-    acts = `${!r.ok && st >= 3 ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next" ${r.ok || (c.mc ? data.fix : c.items.every((it, i) => cp[i] && itemHit(cp[i], it))) ? '' : 'disabled'}>다음 ▶</button>`;
+    acts = `${!r.ok && st >= 3 && !c.ex ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next" ${r.ok || (c.mc ? data.fix : c.ex ? fxCopyDone() : c.items.every((it, i) => cp[i] && itemHit(cp[i], it))) ? '' : 'disabled'}>다음 ▶</button>`;
     if (c.mc) acts = `<button class="btn" id="next" ${r.ok || data.fix ? '' : 'disabled'}>다음 ▶</button>`;
   }
+  const kp = data.kind === 'fx' && (phase === 'ask' || (phase === 'fb' && !SES.cur.result.ok));
   app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="학습 끝내기">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${SES.done}/${SES.total}</span></div>
-  <main class="body">${body}</main>${acts ? `<div class="act"><div>${acts}</div></div>` : ''}`;
+  <main class="body ${kp ? 'kpb' : ''}">${body}</main>${acts ? `<div class="act">${kp ? kpHTML(c) : ''}<div>${acts}</div></div>` : ''}`;
   bindStudy();
 }
 function bindStudy() {
@@ -652,8 +797,11 @@ function bindStudy() {
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (i < ins.length - 1) ins[i + 1].focus(); else check(); } };
   });
   if (ins.length && SES.cur.phase === 'ask') { const f = ins.find(x => !x.value) || ins[0]; setTimeout(() => f.focus({ preventScroll: false }), 30); }
+  app.querySelectorAll('[data-fd]').forEach(b => b.onclick = () => { if (SES.cur.phase !== 'ask') return; data.act = +b.dataset.fd; renderStudy(); });
+  app.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { SES.cur.cpa = +b.dataset.fc; renderStudy(); });
+  app.querySelectorAll('[data-kk],[data-kv]').forEach(b => b.onclick = () => fxPress(b.dataset.kv || b.dataset.kk));
   const chk = $('#chk'); if (chk) chk.onclick = check;
-  const pass = $('#pass'); if (pass) pass.onclick = () => { data.res = data.vals.map(() => -1); finish(false, new Set()); };
+  const pass = $('#pass'); if (pass) pass.onclick = () => { if (data.kind === 'fx') { data.res = data.ex.map(() => false); return finish(false, null); } data.res = data.vals.map(() => -1); finish(false, new Set()); };
   const nx = $('#next'); if (nx) nx.onclick = advance;
   const gob = $('#go'); if (gob) gob.onclick = startAsk;
   const cur = SES.cur;
@@ -669,10 +817,31 @@ function bindStudy() {
       const ok = c.ord ? sel.length === c.items.length && sel.every((o, n) => o.i === n) : sel.every(o => o.i >= 0) && sel.length >= c.need;
       return finish(ok, new Set(sel.filter(o => o.i >= 0).map(o => o.i)));
     }
+    if (data.kind === 'fx') {
+      if (c.calc && data.ex[0].length && !fxHasOp(data.ex[0])) return toast('숫자만이 아니라 계산식으로 입력하세요');
+      data.res = data.ex.map((tk, i) => fxLineOk(c, i, tk)); return finish(data.res.every(Boolean), null);
+    }
     if (st === 2) { const got = nrm(data.built.map(k => data.tiles[k].t).join('')), want = nrm(data.tgt.join('')); return finish(got === want, null); }
     const g = gradeTyping(c, data.vals); data.res = g.res; finish(g.ok, new Set(g.res.filter(x => x >= 0)));
   }
 }
+function fxCopyDone() { const c = SES.cur.c, cpx = SES.cur.cpx || []; return cpx.length > 0 && cpx.every((t, i) => t.length && fxLineOk(c, i, t)); }
+function fxPress(k) {   // 키패드·키보드 입력
+  if (!SES || !SES.cur || SES.cur.data.kind !== 'fx') return;
+  const cur = SES.cur, d = cur.data;
+  if (cur.phase === 'ask') { fxPush(d.ex[d.act], k); }
+  else if (cur.phase === 'fb' && !cur.result.ok && cur.cpx) { fxPush(cur.cpx[cur.cpa], k); if (fxLineOk(cur.c, cur.cpa, cur.cpx[cur.cpa])) { const nx = cur.cpx.findIndex((t, i) => !(t.length && fxLineOk(cur.c, i, t))); if (nx >= 0) cur.cpa = nx; } }
+  else return;
+  renderStudy();
+}
+document.addEventListener('keydown', e => {   // PC 키보드로도 식 입력
+  if (!SES || !SES.cur || SES.cur.data.kind !== 'fx' || location.hash.slice(1) !== 'study') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const map = { '*': '×', '/': '÷', '-': '−', 'Backspace': '⌫', 'Escape': 'AC', 'p': 'π' };
+  if (e.key === 'Enter') { const b = app.querySelector('#chk:not([disabled])') || app.querySelector('#next:not([disabled])'); if (b) { e.preventDefault(); b.click(); } return; }
+  const k = map[e.key] || e.key;
+  if (/^[\d.+()^]$/.test(k) || ['×', '÷', '−', '⌫', 'AC', 'π', 'e'].includes(k)) { e.preventDefault(); fxPress(k); }
+});
 const AUTO_MS = 1400;
 const peekMs = c => Math.min(9000, 2500 + c.items.reduce((n, it) => n + it.text.length, 0) * 45);
 function startAsk() { const cur = SES.cur; clearTimeout(cur.pt); cur.phase = 'ask'; renderStudy(); scrollTo(0, 0); }
