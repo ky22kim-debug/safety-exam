@@ -151,6 +151,14 @@ h1{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:0 0 14px;font-weight:7
 .kpg button{min-height:42px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font-size:18px;font-weight:600;font-family:inherit}
 .kpg button.o{background:light-dark(#e6e6e2,#2c2e33)}
 .body.kpb{padding-bottom:400px}
+.chip.dv{background:#3b1f4a;color:#f3d9ff}
+.mnu{position:sticky;top:61px;z-index:6;margin:0 12px;padding:12px;background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:8px}
+.mnu button{min-height:48px;border-radius:12px;border:0;background:var(--soft);font-size:16px;font-weight:700;text-align:left;padding:0 14px}
+.mnu button.sub{text-align:center;color:var(--mut)}
+.mnu p{margin:0}
+.dvq{margin-top:12px;padding:12px;border-radius:12px;background:#f3e8fb;display:flex;align-items:center;gap:10px}
+.dvq span{flex:1;font-weight:700}
+.dvq button{min-height:44px;border-radius:10px;border:0;background:#3b1f4a;color:#fff;font-weight:700;padding:0 14px}
 .act{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .act div{max-width:680px;margin:0 auto;display:flex;gap:8px}
 .btn{flex:1;min-height:54px;border-radius:14px;border:0;font-size:17px;font-weight:700;background:#141414;color:#ffc20e}
@@ -362,10 +370,7 @@ function fxHintHTML(c, st) {   // 단계별 힌트
     return `<div class="fxh">${c.fx.lines.map((L, i) => `<div>${L.lab ? esc(L.lab) + ' = ' : ''}${fxHTML(L.tk, st === 1 ? null : SES.cur.data.masks[i])}</div>`).join('')}</div>`;
   }
   const h = c.hint || ''; if (!h) return '';
-  const k = h.indexOf('=');
-  if (st === 1) return `<div class="fxh">${esc(h)}</div>`;
-  if (st === 2) return `<div class="fxh">${esc(k > 0 ? h.slice(0, k + 1) : '')}${esc(k > 0 ? h.slice(k + 1) : h).replace(/(?!cos|log|ln)[가-힣A-Za-zλθ]+\d*/g, m => ['cos', 'log', 'ln', 'e'].includes(m) ? m : '<span class="m">□</span>')}</div>`;
-  return k > 0 ? `<div class="fxh">${esc(h.slice(0, k))} = ?</div>` : '';
+  return `<div class="fxh">${esc(h)}</div>`;   // 계산 카드 공식 힌트는 1~3단계 동안 그대로 보여 준다
 }
 function fxAnsHTML(c) {   // 정답 공식/계산식 표시
   if (c.fx) return c.fx.lines.map(L => `<p class="fxa">${L.lab ? esc(L.lab) + ' = ' : ''}${fxHTML(L.tk)}</p>`).join('');
@@ -394,11 +399,15 @@ function fxPush(arr, k) {   // 키 입력을 토큰 배열에 반영
 function load() {
   let s = null; try { s = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
   s = s || {}; s.c = s.c || {}; s.day = s.day || { d: 0, n: 0, done: 0, ok: 0 };
+  s.fl = s.fl || {};   // 카드별 플래그 {id: {x: 암기 제외, dv: 악마 문제, k: 악마 연속 정답, t: 바꾼 시각}}
   s.str = s.str || { last: 0, n: 0 }; s.set = Object.assign({ np: 20, max: 4, md: 'pil' }, s.set || {});
   return s;
 }
 let S = load();
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} cloudDirty(); }
+const FL = id => S.fl[id] || {};
+const isEx = id => !!FL(id).x, isDv = id => !!FL(id).dv;
+function setFl(id, patch) { S.fl[id] = Object.assign({}, FL(id), patch, { t: Date.now() }); save(); }
 function rollDay() { const t = today(); if (S.day.d !== t) S.day = { d: t, n: 0, done: 0, ok: 0 }; }
 
 /* ========== 기출(비공개): 이 기기 + 본인 계정 클라우드(users/{uid}/apps/safety-exam/bank)에만 저장 ========== */
@@ -435,7 +444,7 @@ function build() {
   const seen = {};
   all.forEach(c => { let id = hash(c.s + '|' + c.q); while (seen[id]) id += 'x'; seen[id] = 1; c.id = id;
     if (!c.need || c.need > c.items.length) c.need = c.items.length; });
-  BY = {}; all.forEach(c => BY[c.id] = c); CARDS = all.filter(inMode);
+  BY = {}; all.forEach(c => BY[c.id] = c); CARDS = all.filter(c => inMode(c) && !isEx(c.id));
   SUBJ = [...new Set(CARDS.map(c => c.s))];
   // 보기(오답) 후보 풀: 과목별 핵심어
   POOL = {}; ITEMPOOL = {};
@@ -541,6 +550,7 @@ function queueHot() {
 }
 const isWeak = id => { const r = S.c[id]; return !!r && r.w >= 4 && r.b < 3; };   // 4번 이상 틀렸고 아직 7일 간격 전
 const weakList = () => CARDS.filter(c => isWeak(c.id)).sort((a, b) => S.c[b.id].w - S.c[a.id].w);
+const dvList = () => CARDS.filter(c => isDv(c.id));
 const wrongList = () => CARDS.filter(c => { const r = S.c[c.id]; return r && r.w > 0 && r.b < 3; }).sort((a, b) => S.c[b.id].lw - S.c[a.id].lw);
 
 /* ========== 세션 ========== */
@@ -554,10 +564,10 @@ function nextCard() {
   if (!SES.q.length) { SES.cur = null; return; }
   const id = SES.q.shift(), c = BY[id];
   if (!c) return nextCard();
-  let st = SES.mode === 'exam' ? 4 : stageOf(id);
+  let st = SES.mode === 'exam' ? 4 : SES.mode === 'devil' ? S.set.max : stageOf(id);
   if (c.mc) st = 1;
   else if (!c.ex && st === 2 && c.items.length === 1 && tokensOf(c.items[0].text).length < 2) st = 1;
-  const peek = SES.mode !== 'exam' && SES.mode !== 'mock' && isWeak(id) && !SES.peek.has(id);   // 취약 문항은 정답을 먼저 보여 주고 시작
+  const peek = !['exam', 'mock', 'devil'].includes(SES.mode) && isWeak(id) && !SES.peek.has(id);   // 취약 문항은 정답을 먼저 보여 주고 시작
   if (peek) SES.peek.add(id);
   SES.cur = { id, c, st, phase: peek ? 'peek' : 'ask', data: prep(c, st) };
 }
@@ -661,6 +671,7 @@ function renderHome() {
     <button class="tile" id="goHot"><b>★ 빈출 집중</b><small>${hot.m}/${hot.tot} 완료${hot.due ? ' · 복습 ' + hot.due : ''}</small></button>
     <button class="tile" id="goWrong"><b>오답노트</b><small>${wl}문항 다시 풀기</small></button>
     <button class="tile" id="goWeak"><b>⚠ 취약 문항</b><small>${wk ? wk + '문항 · 정답 먼저 보고 풀기' : '아직 없어요 (4번 이상 틀린 문항)'}</small></button>
+    <button class="tile" id="goDevil"><b>😈 악마 문제</b><small>${dvList().length ? dvList().length + '문항 · 맞힐 때까지 반복' : '문제 화면 ⋯ 에서 등록'}</small></button>
     <button class="tile" id="goListen"><b>🎧 듣기 모드</b><small>문제와 정답을 읽어줘요</small></button>
     ${S.set.md === 'pg' ? `<button class="tile" id="goMock"><b>📝 모의고사</b><small>${S.mock ? `최근 ${S.mock.avg}점 · ${S.mock.pass ? '합격권' : '불합격'}` : `과목별 ${MOCK_N}문항 · 과락 채점`}</small></button>
     <button class="tile" id="goMini"><b>⏱ 미니 모의고사</b><small>과목별 5문항</small></button>
@@ -673,13 +684,14 @@ function renderHome() {
       <div class="row"><span>${esc(sj)}</span><small>${t.m}/${t.tot} 완료${t.due ? ' · 복습 ' + t.due : ''}</small></div>
       <div class="bar"><i class="m1" style="width:${t.m / t.tot * 100}%"></i><i class="m2" style="width:${t.l / t.tot * 100}%"></i></div></button>`; }).join('')}
   </section>
-  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.26d · 계산·공식 식 입력기</p>`;
+  <p class="foot">한 문항은 빈칸 터치 → 고르기·조립 → 초성 힌트 쓰기 → 직접 쓰기 순서로 올라갑니다. 맞히면 1·3·7·14·30일 간격으로 다시 나오고, 14일 간격까지 올라가면 암기 완료로 셉니다. 법령 수치는 개정될 수 있으니 최신 법령으로 한 번 확인하세요.<br>앱 버전 2026.12.27 · 암기 제외·악마 문제·암기팁 보강</p>`;
   app.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { if (S.set.md === b.dataset.md) return; S.set.md = b.dataset.md; save(); LF.s = -1; build(); renderHome(); toast(S.set.md === 'jak' ? '작업형 모드 · 진도는 따로 쌓여요' : S.set.md === 'pg' ? '필기 모드 · 4지선다 문제은행' : '필답형 모드'); });
   app.querySelector('#goToday').onclick = () => startSession('today', queueToday(), S.day.n >= S.set.np ? '추가 학습' : '오늘 학습');
   app.querySelector('#goHot').onclick = () => startSession('hot', queueHot(), '빈출 집중');
   app.querySelector('#goWrong').onclick = () => startSession('wrong', wrongList().map(c => c.id), '오답노트');
   app.querySelector('#goWeak').onclick = () => startSession('weak', weakList().map(c => c.id), '취약 문항');
   app.querySelector('#goListen').onclick = () => go('listen');
+  app.querySelector('#goDevil').onclick = () => { if (!dvList().length) return toast('문제 화면 오른쪽 위 ⋯ 에서 악마 문제로 등록하세요'); startSession('devil', shuffle(dvList()).map(c => c.id), '악마 문제'); };
   const gx = app.querySelector('#goExam'); if (gx) gx.onclick = () => startSession('exam', shuffle(CARDS).slice(0, 20).map(c => c.id), '쓰기 시험');
   const gm = app.querySelector('#goMock'); if (gm) gm.onclick = () => startSession('mock', mockIds(MOCK_N), '모의고사');
   const gb = app.querySelector('#goBank'); if (gb) gb.onclick = () => go('bank');
@@ -709,7 +721,7 @@ function renderStudy() {
   const pct = SES.total ? Math.min(100, SES.done / SES.total * 100) : 0;
   let body = '', acts = '';
   const tipQ = !!c.tip && !c.mc && SES.mode !== 'exam' && phase !== 'peek' && st < S.set.max;   // 마지막 단계 전까지는 문제에 암기 팁을 같이 보여줌
-  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.src ? `<span class="chip">기출 · ${esc(c.src)}</span>` : ''}${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}<span class="chip st">${c.mc ? (SES.mode === 'mock' ? '모의고사 ' + (SES.done + 1) + '/' + SES.total : '4지선다') : SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>${tipQ ? tipHTML(c) : ''}`;
+  const head = `<div class="chips"><span class="chip">${esc(c.s)}</span>${c.src ? `<span class="chip">기출 · ${esc(c.src)}</span>` : ''}${c.hot ? '<span class="chip hot">★빈출</span>' : ''}${isWeak(SES.cur.id) ? '<span class="chip weak">취약</span>' : ''}${isDv(SES.cur.id) ? '<span class="chip dv">😈 악마</span>' : ''}<span class="chip st">${c.mc ? (SES.mode === 'mock' ? '모의고사 ' + (SES.done + 1) + '/' + SES.total : '4지선다') : SES.mode === 'exam' ? '시험' : st + '단계 · ' + STAGE[st]}</span>${c.ord ? '<span class="chip">순서대로</span>' : ''}</div><p class="q">${esc(c.q)}</p>${tipQ ? tipHTML(c) : ''}`;
   if (phase === 'peek') {
     const ms = peekMs(c);
     body = `${head}<div class="peek"><p class="hint" style="margin:0">자주 틀린 문항이에요. 정답을 먼저 눈에 담고 시작해요</p><div class="tbar" style="margin:8px 0 12px"><i style="animation-duration:${ms}ms"></i></div>${answerHTML(c)}${tipHTML(c)}${tableHTML(c)}</div>`;
@@ -758,17 +770,24 @@ function renderStudy() {
     else if (c.ex) { const cpx = SES.cur.cpx || (SES.cur.cpx = Array.from({ length: data.n }, () => [])); if (SES.cur.cpa === undefined) SES.cur.cpa = 0;
       body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${fxAnsHTML(c)}${r.ok ? (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : (tipQ ? '' : tipHTML(c)) + tableHTML(c) + `<p class="hint">정답 식을 키패드로 따라 입력하면 넘어갈 수 있어요</p>${fxRowsHTML(c, cpx, SES.cur.cpa, cpx.map((t, i) => t.length ? fxLineOk(c, i, t) : null).some(x => x !== null) ? cpx.map((t, i) => fxLineOk(c, i, t)) : null, 'data-fc')}`}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`; }
     else body += `<div class="fb ${r.ok ? 'ok' : 'bad'}"><h3>${r.ok ? '정답!' : '다시 볼게요'}</h3>${r.ok ? answerHTML(c, r.hits) + (SES.cur.auto ? `<div class="tbar"><i style="animation-duration:${AUTO_MS}ms"></i></div><p class="small" style="margin:6px 0 0">화면을 누르면 멈춰요</p>` : '') : (tipQ ? '' : tipHTML(c)) + tableHTML(c) + copyHTML()}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${c.chk ? `<p class="chk">확인 필요 · ${esc(c.chk)}</p>` : ''}</div>`;
+    if (SES.mode === 'devil' && r.ok && isDv(SES.cur.id) && FL(SES.cur.id).k >= 3) body += `<div class="dvq"><span>${FL(SES.cur.id).k}번 연속 맞혔어요! 악마 문제에서 해제할까요?</span><button id="dvoff">😈 해제</button></div>`;
     acts = `${!r.ok && st >= 3 && !c.ex ? '<button class="btn sub" id="fix">맞게 썼어요</button>' : ''}<button class="btn" id="next" ${r.ok || (c.mc ? data.fix : c.ex ? fxCopyDone() : c.items.every((it, i) => cp[i] && itemHit(cp[i], it))) ? '' : 'disabled'}>다음 ▶</button>`;
     if (c.mc) acts = `<button class="btn" id="next" ${r.ok || data.fix ? '' : 'disabled'}>다음 ▶</button>`;
   }
   const kp = data.kind === 'fx' && (phase === 'ask' || (phase === 'fb' && !SES.cur.result.ok));
-  app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="학습 끝내기">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${SES.done}/${SES.total}</span></div>
+  app.innerHTML = `<div class="top"><button class="x" id="quit" aria-label="학습 끝내기">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="cnt">${SES.done}/${SES.total}</span>${SES.mode !== 'mock' ? '<button class="x" id="more" aria-label="문제 메뉴">⋯</button>' : ''}</div>
+  ${SES.menu ? `<div class="mnu"><button id="mdv">${isDv(SES.cur.id) ? '😈 악마 문제 해제' : '😈 악마 문제로 등록'}</button><button id="mex">🚫 암기에서 제외</button><p class="small">제외한 문제는 오늘 학습·복습·듣기·시험에서 모두 빠져요. 설정에서 되돌릴 수 있어요.</p><button id="mcl" class="sub">닫기</button></div>` : ''}
   <main class="body ${kp ? 'kpb' : ''}">${body}</main>${acts ? `<div class="act">${kp ? kpHTML(c) : ''}<div>${acts}</div></div>` : ''}`;
   bindStudy();
 }
 function bindStudy() {
   const { c, st, data } = SES.cur; const $ = s => app.querySelector(s);
   $('#quit').onclick = () => { SES = null; go('home'); };
+  const more = $('#more'); if (more) more.onclick = () => { SES.menu = !SES.menu; renderStudy(); };
+  const mcl = $('#mcl'); if (mcl) mcl.onclick = () => { SES.menu = false; renderStudy(); };
+  const mdv = $('#mdv'); if (mdv) mdv.onclick = () => { const on = !isDv(SES.cur.id); setFl(SES.cur.id, { dv: on ? 1 : 0, k: 0 }); SES.menu = false; toast(on ? '😈 악마 문제로 등록했어요 · 홈의 악마 문제에서 반복 연습' : '악마 문제에서 해제했어요'); renderStudy(); };
+  const mex = $('#mex'); if (mex) mex.onclick = () => excludeCur();
+  const dvoff = $('#dvoff'); if (dvoff) dvoff.onclick = () => { setFl(SES.cur.id, { dv: 0, k: 0 }); toast('악마 문제에서 해제했어요'); renderStudy(); };
   app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const bl = data.blanks[data.pos], pick = bl.opts[+b.dataset.k], ok = nrm(pick) === nrm(bl.ans);
     data.fill[data.pos] = { ok }; if (!ok) data.miss++;
@@ -825,6 +844,13 @@ function bindStudy() {
     const g = gradeTyping(c, data.vals); data.res = g.res; finish(g.ok, new Set(g.res.filter(x => x >= 0)));
   }
 }
+function excludeCur() {   // 지금 문제를 암기에서 제외하고 다음 문제로
+  const cur = SES.cur; clearTimeout(cur.pt); clearTimeout(cur.at);
+  setFl(cur.id, { x: 1 }); build();
+  SES.q = SES.q.filter(x => x !== cur.id); SES.menu = false; SES.done++;
+  toast('암기에서 제외했어요 · 설정에서 되돌릴 수 있어요');
+  nextCard(); renderStudy(); scrollTo(0, 0);
+}
 function fxCopyDone() { const c = SES.cur.c, cpx = SES.cur.cpx || []; return cpx.length > 0 && cpx.every((t, i) => t.length && fxLineOk(c, i, t)); }
 function fxPress(k) {   // 키패드·키보드 입력
   if (!SES || !SES.cur || SES.cur.data.kind !== 'fx') return;
@@ -845,7 +871,8 @@ document.addEventListener('keydown', e => {   // PC 키보드로도 식 입력
 const AUTO_MS = 1400;
 const peekMs = c => Math.min(9000, 2500 + c.items.reduce((n, it) => n + it.text.length, 0) * 45);
 function startAsk() { const cur = SES.cur; clearTimeout(cur.pt); cur.phase = 'ask'; renderStudy(); scrollTo(0, 0); }
-function finish(ok, hits) { SES.cur.phase = 'fb'; SES.cur.result = { ok, hits }; SES.cur.auto = ok && S.set.auto !== false; renderStudy(); const fb = app.querySelector('.fb'); if (fb) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function finish(ok, hits) { SES.cur.phase = 'fb'; SES.cur.result = { ok, hits }; SES.cur.auto = ok && S.set.auto !== false;
+  if (SES.mode === 'devil' && isDv(SES.cur.id)) { const k = ok ? (FL(SES.cur.id).k || 0) + 1 : 0; setFl(SES.cur.id, { k }); if (ok && k >= 3) SES.cur.auto = false; } renderStudy(); const fb = app.querySelector('.fb'); if (fb) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 function advance() {
   clearTimeout(SES.cur.at); SES.cur.auto = false;
   const { id, result } = SES.cur; const ok = result.ok;
@@ -853,6 +880,8 @@ function advance() {
   let again = false;
   if (SES.mode === 'exam') { if (!ok) { const r = S.c[id] || (S.c[id] = { st: 1, b: 0, d: today(), w: 0, lw: 0, n: 0 }); r.w++; r.lw = today(); save(); } }
   else again = commit(id, ok);
+  if (SES.mode === 'devil') again = !ok;
+  SES.menu = false;
   if (again) SES.q.splice(Math.min(SES.q.length, ok ? 4 : 2), 0, id);
   else SES.done++;
   nextCard(); renderStudy(); scrollTo(0, 0);
@@ -1023,7 +1052,7 @@ const FB_CFG = { apiKey: 'AIzaSyD2--Fqs_GY_WjKv-rNI3LgqWY9FHsEdIU', authDomain: 
 const FB_JS = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/firebasejs/10.13.2/firebase-${m}-compat.js`);
 const getCustom = () => { try { return localStorage.getItem(LSC) || ''; } catch (e) { return ''; } };
 function snapOf(s, cu) {   // 클라우드에 올리는 형태
-  return { v: 1, c: s.c || {}, day: s.day, str: s.str, set: { np: s.set.np, max: s.set.max }, setAt: s.setAt || 0, rz: s.rz || 0, cu: cu || '', cuAt: s.cuAt || 0 };
+  return { v: 1, c: s.c || {}, day: s.day, str: s.str, set: { np: s.set.np, max: s.set.max }, setAt: s.setAt || 0, rz: s.rz || 0, cu: cu || '', cuAt: s.cuAt || 0, fl: s.fl || {} };
 }
 function mergeSnap(a, b) {   // a=이 기기, b=클라우드 (둘 다 snapOf 형태). 순서·반복과 무관하게 같은 결과
   if (!b) return a; if (!a) return b;
@@ -1038,19 +1067,23 @@ function mergeSnap(a, b) {   // a=이 기기, b=클라우드 (둘 다 snapOf 형
   const day = da.d !== db.d ? (da.d > db.d ? da : db) : { d: da.d, n: Math.max(da.n, db.n), done: Math.max(da.done, db.done), ok: Math.max(da.ok, db.ok) };
   const zs = { last: 0, n: 0 }, sa = A ? a.str || zs : zs, sb = B ? b.str || zs : zs;
   const str = sa.last !== sb.last ? (sa.last > sb.last ? sa : sb) : { last: sa.last, n: Math.max(sa.n, sb.n) };
+  const fl = {}, fa = a.fl || {}, fb = b.fl || {};   // 카드 플래그는 초기화와 무관하게 카드별로 나중에 바꾼 쪽
+  for (const id of new Set([...Object.keys(fa), ...Object.keys(fb)])) { const x = fa[id], y = fb[id]; fl[id] = !x ? y : !y ? x : (y.t || 0) > (x.t || 0) ? y : x; }
   const sw = (b.setAt || 0) > (a.setAt || 0), cw = (b.cuAt || 0) > (a.cuAt || 0);
-  return { v: 1, c, day: { ...day }, str: { ...str }, set: { ...(sw ? b.set : a.set) }, setAt: Math.max(a.setAt || 0, b.setAt || 0), rz, cu: cw ? b.cu || '' : a.cu || '', cuAt: Math.max(a.cuAt || 0, b.cuAt || 0) };
+  return { v: 1, c, day: { ...day }, str: { ...str }, set: { ...(sw ? b.set : a.set) }, setAt: Math.max(a.setAt || 0, b.setAt || 0), rz, cu: cw ? b.cu || '' : a.cu || '', cuAt: Math.max(a.cuAt || 0, b.cuAt || 0), fl };
 }
 const stable = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((r, x) => (r[x] = v[x], r), {}) : v);
 var CL = { auth: null, db: null, user: null, unsub: null, t: 0, busy: false, msg: '', err: false, at: 0 };
 function clStatus(msg, err) { CL.msg = msg; CL.err = !!err; const el = document.getElementById('clst'); if (el) { el.textContent = msg; el.style.color = err ? '#c0392b' : ''; } }
 function applySnap(m) {   // 합친 결과를 이 기기에 반영
   const cuChanged = m.cu !== getCustom();
+  const exKey = o => Object.keys(o || {}).filter(id => o[id].x).sort().join(',');
+  const exChanged = exKey(m.fl) !== exKey(S.fl);
   const md = S.set.md;
-  S = Object.assign(S, { c: m.c, day: m.day, str: m.str, set: Object.assign({}, S.set, m.set, { md }), setAt: m.setAt, rz: m.rz, cuAt: m.cuAt });
+  S = Object.assign(S, { c: m.c, day: m.day, str: m.str, set: Object.assign({}, S.set, m.set, { md }), setAt: m.setAt, rz: m.rz, cuAt: m.cuAt, fl: m.fl || {} });
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   if (cuChanged) { try { localStorage.setItem(LSC, m.cu); } catch (e) {} }
-  if (cuChanged) build();
+  if (cuChanged || exChanged) build();
   const v = location.hash.slice(1) || 'home';
   if (!SES && (v === 'home' || v === 'list')) render();   // 공부 중에는 화면을 건드리지 않는다
 }
@@ -1113,6 +1146,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---- 설정 ---- */
 let resetArm = false;
+function flRows(k) {   // 설정의 제외·악마 문제 목록 (모든 모드)
+  const ids = Object.keys(S.fl).filter(id => S.fl[id][k] && BY[id]);
+  if (!ids.length) return `<p class="small" style="margin-top:0">${k === 'x' ? '없어요 · 문제 화면 오른쪽 위 ⋯ 에서 제외할 수 있어요' : '없어요 · 문제 화면 오른쪽 위 ⋯ 에서 등록할 수 있어요'}</p>`;
+  return ids.map(id => `<div class="row2" style="align-items:center"><span style="flex:1;font-size:14px">${esc(BY[id].q)} <small class="small">${esc(BY[id].s)}</small></span><button data-fu="${k}:${id}">${k === 'x' ? '되돌리기' : '해제'}</button></div>`).join('');
+}
 function renderSettings() {
   let custom = ''; try { custom = localStorage.getItem(LSC) || ''; } catch (e) {}
   app.innerHTML = `<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><strong style="flex:1">설정</strong></div>
@@ -1131,6 +1169,10 @@ function renderSettings() {
     <div class="row2"><button id="csy">지금 동기화</button><button id="clo">로그아웃</button></div>` : `<div class="row2"><button id="cli">Google로 로그인하고 동기화 시작</button></div>
     <p class="small" id="clst">${esc(CL.msg)}</p>
     <p class="small">휴대폰과 PC에서 같은 구글 계정으로 로그인하면 진도·설정·내 문제가 자동으로 합쳐져요. 오프라인에서 공부해도 연결되면 반영돼요.</p>`}
+    <label>암기 제외한 문제</label>
+    ${flRows('x')}
+    <label>😈 악마 문제</label>
+    ${flRows('dv')}
     <label>진도 백업 · 복원</label>
     <textarea id="bk" placeholder="복원하려면 백업 내용을 여기에 붙여넣으세요"></textarea>
     <div class="row2"><button id="cp">백업 내용 복사</button><button id="rs">붙여넣은 내용으로 복원</button></div>
@@ -1162,9 +1204,10 @@ Q 질문을 쓰세요 @2
   $('#rs').onclick = () => { try { const o = JSON.parse($('#bk').value); if (!o || !o.c) throw 0; o.rz = Date.now(); localStorage.setItem(LS, JSON.stringify(o)); S = load(); cloudDirty(); toast('복원했어요'); renderSettings(); } catch (e) { toast('백업 형식이 올바르지 않아요'); } };
   const fi = $('#bkfi'); $('#bkf').onclick = () => fi.click();
   fi.onchange = async () => { let tot = 0, sets = 0; for (const f of fi.files) { const n = await bankAdd(await f.text(), f.name.replace(/\.[^.]+$/, '')); if (n) { tot += n; sets++; } } toast(sets ? `기출 ${sets}개 회차 · ${tot}문항을 가져왔어요` : '인식된 문항이 없어요 (형식 확인)'); renderSettings(); };
+  app.querySelectorAll('[data-fu]').forEach(x => x.onclick = () => { const [k, id] = x.dataset.fu.split(':'); setFl(id, k === 'x' ? { x: 0 } : { dv: 0, k: 0 }); if (k === 'x') build(); toast(k === 'x' ? '다시 학습에 넣었어요' : '악마 문제에서 해제했어요'); renderSettings(); });
   app.querySelectorAll('[data-bd]').forEach(x => x.onclick = async () => { if (!confirm('이 회차를 삭제할까요? (다른 기기에서도 지워져요)')) return; await bankDel(x.dataset.bd); renderSettings(); });
   $('#cs').onclick = () => { const v = $('#cu').value; const n = parse(v, '내 문제').length; try { localStorage.setItem(LSC, v); } catch (e) {} S.cuAt = Date.now(); save(); build(); toast(n ? `내 문제 ${n}개를 저장했어요` : '저장했어요 (인식된 문제 없음)'); renderSettings(); };
-  $('#rz').onclick = () => { if (!resetArm) { resetArm = true; renderSettings(); return; } resetArm = false; S = { c: {}, day: { d: 0, n: 0, done: 0, ok: 0 }, str: { last: 0, n: 0 }, set: S.set, setAt: S.setAt, cuAt: S.cuAt, rz: Date.now() }; save(); toast('진도를 초기화했어요'); renderSettings(); };
+  $('#rz').onclick = () => { if (!resetArm) { resetArm = true; renderSettings(); return; } resetArm = false; S = { c: {}, day: { d: 0, n: 0, done: 0, ok: 0 }, str: { last: 0, n: 0 }, fl: S.fl, set: S.set, setAt: S.setAt, cuAt: S.cuAt, rz: Date.now() }; save(); toast('진도를 초기화했어요'); renderSettings(); };
 }
 
 /* ========== 시작 ========== */
